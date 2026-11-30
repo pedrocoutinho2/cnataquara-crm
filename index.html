@@ -5268,16 +5268,24 @@ function renderLista(lista){
 }
 
 /* assinatura (30/11/2026): só admin escolhe com que nome a mensagem sai; o wa-send confere no servidor */
-function waAssModo(){return isAdmin()?(WA.assModo||'eu'):'eu';}
-function waAssSelect(sel){
-  const m=WA.assModo||'eu';
+/* padrão (30/11, 16h): nome do consultor dono da conversa; sem dono ou dono = eu, cai em "Com meu nome" */
+function waAssDono(sel){
   const eu=WA.eu&&WA.eu.usuario_id;
-  const dono=sel.atendente_id&&sel.atendente_id!==eu?String(sel.atendente_nome||'').trim().split(/\s+/)[0]:'';
+  return sel&&sel.atendente_id&&sel.atendente_id!==eu?String(sel.atendente_nome||'').trim().split(/\s+/)[0]:'';
+}
+function waAssModo(){
+  if(!isAdmin())return 'eu';
+  const sel=WA.conversas.find(function(x){return x.id===WA.sel;});
+  return WA.assModo||(waAssDono(sel)?'consultor':'eu');
+}
+function waAssSelect(sel){
+  const dono=waAssDono(sel);
+  const m=WA.assModo||(dono?'consultor':'eu');
   const ops=[['eu','Com meu nome']];
   if(dono)ops.push(['consultor','Nome do consultor ('+dono+')']);
   ops.push(['nenhum','Sem nome']);
   const v=ops.some(function(o){return o[0]===m;})?m:'eu';
-  return '<select class="waass'+(v!=='eu'?' off':'')+'" id="waass" aria-label="Assinatura da mensagem" title="Nome que vai na frente das próximas mensagens desta conversa">'
+  return '<select class="waass'+(v==='nenhum'?' off':'')+'" id="waass" aria-label="Assinatura da mensagem" title="Nome que vai na frente das próximas mensagens desta conversa">'
     +ops.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';
 }
 
@@ -5543,7 +5551,7 @@ function waLigar(){
   const et=$('waetiq');if(et)et.onclick=function(){waEtiquetas();};
   const send=$('wasend');
   if(send)send.onclick=function(){waEnviar();};
-  const ass=$('waass');if(ass)ass.onchange=function(){WA.assModo=ass.value;ass.classList.toggle('off',ass.value!=='eu');};
+  const ass=$('waass');if(ass)ass.onchange=function(){WA.assModo=ass.value;ass.classList.toggle('off',ass.value==='nenhum');};
   const txt=$('watxt');
   if(txt){
     if((!$('wabusca')||document.activeElement!==$('wabusca'))&&document.activeElement!==$('wantxt'))txt.focus();
@@ -5585,7 +5593,7 @@ function waTrocaAgente(v){
 }
 
 async function waAbrir(id){
-  if(WA.sel!==id){WA.modo='msg';WA.assModo='eu';}
+  if(WA.sel!==id){WA.modo='msg';WA.assModo=null;}
   WA.sel=id;WA.msgs=[];WA.notas=[];
   renderConversas();
   await waMsgs(id);
