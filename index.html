@@ -2490,6 +2490,10 @@ const CFG={
       {id:'novo',n:'Novo lead',c:'#8A8A8E'},
       {id:'contato_feito',n:'Contatado, sem retorno',c:'#8A6D3B'},
       {id:'respondeu',n:'Respondeu',c:'#19408B'},
+      /* Agendamento presencial (30/11/2026): visita marcada na escola. Entrar na
+         coluna abre o agendamento (vpAposEtapa); quem recebe e' por padrao o
+         responsavel do lead. Nos relatorios conta como Respondeu (FIDX). */
+      {id:'presencial',n:'Agendamento presencial',c:'#7A3E9D'},
       {id:'experimental',n:'Experimental / Teste',c:'#B87500'},
       {id:'negociacao',n:'Negociação',c:'#E6143C'},
       {id:'fechado',n:'Matrícula fechada',c:'#1E7A46',ok:true},
@@ -3268,6 +3272,7 @@ async function moveTo(id,stage){
        disponibilidade publicada pelo pedagógico. Fechar o modal não desfaz a
        mudança de etapa: o card já está na coluna, o agendamento é o passo seguinte. */
     if(tab==='leads'&&stage==='experimental'&&old!=='experimental')tnAposEtapaTeste(id);
+    if(tab==='leads'&&stage==='presencial'&&old!=='presencial')vpAposEtapa(id);
   }catch(e){
     s[sf]=old;s.data_fechamento=oldFech;render();toast('Não foi possível mover. Tente de novo.');
   }
@@ -4359,6 +4364,7 @@ $('save').onclick=async function(){
         logEtapa(editing,body.etapa);
         /* mudar a etapa na ficha vale tanto quanto arrastar o card */
         if(body.etapa==='experimental')tnAposEtapaTeste(editing);
+        if(body.etapa==='presencial')vpAposEtapa(editing);
       }
     }else{
       const res=await api('/'+cfg.table,{method:'POST',body:JSON.stringify(body)});
@@ -4370,6 +4376,7 @@ $('save').onclick=async function(){
         if(tab==='leads'){
           tnSyncBotaoFicha();
           if(res[0].etapa==='experimental')tnAposEtapaTeste(editing);
+          if(res[0].etapa==='presencial')vpAposEtapa(editing);
         }
         /* o banco agenda o primeiro contato do lead novo; traz para a ficha
            e para a barra de agendamento sem precisar reabrir o cadastro */
@@ -7831,7 +7838,9 @@ const FUNIL=[
   {id:'negociacao',n:'Negociação',c:'#E6143C'},
   {id:'fechado',n:'Matrícula fechada',c:'#1E7A46'}
 ];
-const FIDX={novo:0,contato_feito:1,respondeu:2,experimental:3,negociacao:4,fechado:5};
+/* presencial (Agendamento presencial) nao e' degrau proprio: nem todo lead passa
+   por visita, entao conta como Respondeu e o gargalo nao inventa perda ali. */
+const FIDX={novo:0,contato_feito:1,respondeu:2,presencial:2,experimental:3,negociacao:4,fechado:5};
 const PERDA_IDX={'Sem retorno':1,'Contato inválido':1,'Fora da região':2,'Só robótica':2,'Preço':4,'Outro':1};
 
 function maxIdx(s,histMap){
@@ -15128,7 +15137,101 @@ async function tnEspelharAgenda(ag){
   }
 }
 
-/* ---------------- tela de Testes de n\u00edvel */
+/* ---------------- Agendamento presencial (30/11/2026) */
+/* Entrar na coluna "Agendamento presencial" abre a marcacao da visita na escola.
+   Grava como CONTATO no historico (como foi combinado: WhatsApp, ligacao...), com
+   proximo contato = data e hora da visita e canal Visita. E' o mesmo caminho do
+   registro de contato: atualiza o lead, entra na fila do CNA Box (que agenda a
+   visita la) e a fila de alertas cobra no dia. Quem recebe vai no relato e vira
+   evento no Calendario da unidade (sem Google), para quem recebe ser avisado
+   mesmo nao sendo o responsavel do lead. Fechar sem salvar nao desfaz a etapa. */
+var VP={lead:null};
+function vpAposEtapa(id){
+  var lead=(DATA.leads||[]).find(function(x){return x.id===id;});
+  if(!lead)return;
+  /* ja tem visita futura marcada: nao abre de novo sem pedir */
+  if(lead.proximo_canal==='visita'&&lead.proximo_atendimento&&lead.proximo_atendimento>=hojeISO())return;
+  vpAbrir(lead);
+}
+function vpAbrir(lead){
+  VP.lead=lead;
+  var quem=RESP.indexOf(lead.responsavel)>=0?lead.responsavel:currentUser;
+  var opQuem=RESP.map(function(r){return '<option value="'+esc(r)+'"'+(r===quem?' selected':'')+'>'+esc(r)+'</option>';}).join('');
+  var opCom=['whatsapp','ligacao','email','visita'].map(function(k){
+    return '<option value="'+k+'">'+esc(k==='visita'?'Pessoalmente':CANAIS[k])+'</option>';
+  }).join('');
+  var dv=(lead.proximo_canal==='visita'&&lead.proximo_atendimento>=hojeISO())?lead.proximo_atendimento:'';
+  var hv=dv?hhmm(lead.proximo_atendimento_hora):'';
+  var h='<div class="agform" style="margin-top:4px">'+
+    '<div class="full"><label>Data e hora da visita <b class="req">*</b></label>'+
+      '<div class="dtwrap"><input type="date" id="vp_d" min="'+hojeISO()+'" value="'+esc(dv)+'">'+
+      '<input type="time" step="900" id="vp_h" value="'+esc(hv)+'"></div></div>'+
+    '<div class="full"><label>Quem recebe</label><select id="vp_quem">'+opQuem+'</select></div>'+
+    '<div class="full"><label>Como foi combinado</label><select id="vp_com">'+opCom+'</select></div>'+
+    '<div class="full"><label>Observação (opcional)</label>'+
+      '<textarea id="vp_obs" class="ataarea sm" placeholder="Quem vem, para quem é o curso, o que quer ver na escola"></textarea></div>'+
+    '</div>';
+  uiModal('Agendar visita presencial',(lead.nome||'')+(lead.responsavel?' · '+lead.responsavel:''),h,
+    '<button class="btn primary" id="vp_ok">Agendar visita</button><button class="btn" id="vp_cancel">Agora não</button>');
+  $('vp_cancel').onclick=uiModalClose;
+  $('vp_ok').onclick=vpConfirmar;
+  uiFoco('vp_d');
+}
+async function vpConfirmar(){
+  var btn=$('vp_ok');
+  if(!btn||btn.disabled)return;
+  var lead=VP.lead;
+  var d=$('vp_d').value,h=$('vp_h').value;
+  var quem=$('vp_quem').value,com=$('vp_com').value;
+  var obs=($('vp_obs').value||'').trim();
+  if(!d||!h){toast('Informe a data e a hora da visita.');return;}
+  if(d<hojeISO()){toast('A visita precisa ser hoje ou numa data futura.');return;}
+  if(d===hojeISO()&&h<agoraHM()){toast('Esse horário já passou. Escolha uma hora à frente.');return;}
+  btn.disabled=true;
+  var relato='Visita presencial agendada para '+brDate(d)+' às '+h+'. Recebe: '+quem+'.'+(obs?'\n'+obs:'');
+  var body={lead_id:lead.id,tipo:com,autor:currentUser,efetivo:true,nota:relato,
+    proximo_contato:d,proximo_contato_hora:h,proximo_canal:'visita'};
+  try{
+    await api('/crm_leads_interacoes',{method:'POST',body:JSON.stringify(body)});
+  }catch(e){
+    btn.disabled=false;
+    toast('Não foi possível agendar. Tente de novo.');
+    return;
+  }
+  await afterContato(lead.id,d,h,'visita');
+  if(editing===lead.id){try{syncAgbar();loadInts(lead.id);}catch(e){}}
+  uiModalClose();
+  toast('Visita marcada para '+brDate(d)+' às '+h+' com '+quem+'.');
+  vpEspelharAgenda(lead,d,h,quem,obs);
+}
+async function vpEspelharAgenda(lead,d,h,quem,obs){
+  try{
+    if(!AGD.cats||!AGD.cats.length){
+      try{AGD.cats=(await api('/crm_agenda_categorias?select=*&order=nome.asc'))||[];}catch(e){AGD.cats=[];}
+    }
+    var c=AGD.cats.find(function(x){return x.nome==='Comercial';});
+    var p=h.split(':'),fim=(+p[0]+1);
+    var hf=(fim>23?'23:59':String(fim).padStart(2,'0')+':'+p[1]);
+    var part=[quem];
+    if(lead.responsavel&&lead.responsavel!==quem)part.push(lead.responsavel);
+    var desc='Visita presencial'+
+      '\nLead: '+(lead.nome||'')+
+      (lead.nome_aluno&&lead.nome_aluno!==lead.nome?'\nAluno: '+lead.nome_aluno:'')+
+      (lead.whatsapp?'\nWhatsApp: '+lead.whatsapp:'')+
+      (lead.curso?'\nCurso: '+lead.curso:'')+
+      '\nResponsável do lead: '+(lead.responsavel||'')+
+      '\nMarcado por: '+(currentUser||'')+
+      (obs?'\n\n'+obs:'');
+    await api('/crm_agenda_eventos',{method:'POST',body:JSON.stringify({
+      titulo:'Visita · '+(lead.nome||'lead'),descricao:desc,categoria_id:c?c.id:null,
+      data:d,hora_inicio:h,hora_fim:hf,responsavel:quem,participantes:part,lembrete_min:60,
+      criado_por:currentUser,atualizado_em:new Date().toISOString()})});
+  }catch(e){
+    toast('Visita agendada. O calendário não recebeu o evento.');
+  }
+}
+
+/* ---------------- tela de Testes de nível */
 async function openTestes(){
   $('stats').innerHTML='';
   $('board').innerHTML='<div class="loading">Carregando testes de n\u00edvel...</div>';
