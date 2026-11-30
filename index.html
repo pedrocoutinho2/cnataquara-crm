@@ -1090,8 +1090,8 @@ body.waFull .stats{display:none}
 .wamodo button.on{background:var(--pastelBlue);border-color:var(--blue);color:var(--blue)}
 .wamodo button.nt.on{background:var(--warnBg);border-color:var(--warn);color:var(--warn)}
 /* assinatura (30/11/2026): gestão pode enviar sem o próprio nome */
-.wamodo .waass{margin-left:auto}
-.wamodo button.waass.off{background:var(--warnBg);border-color:var(--warn);color:var(--warn)}
+.wamodo .waass{margin-left:auto;border:1px solid var(--line);background:var(--white);border-radius:var(--r-pill);padding:4px 10px;font:inherit;font-size:12px;font-weight:600;color:var(--gray);cursor:pointer}
+.wamodo .waass.off{background:var(--warnBg);border-color:var(--warn);color:var(--warn)}
 .wamodo+.wacomp,.wamodo+.wafechada{border-top:none}
 .wacomp.nota{background:var(--warnBg)}
 .wacomp.nota textarea{background:var(--white);border-color:var(--warn)}
@@ -5267,6 +5267,20 @@ function renderLista(lista){
   return h;
 }
 
+/* assinatura (30/11/2026): só admin escolhe com que nome a mensagem sai; o wa-send confere no servidor */
+function waAssModo(){return isAdmin()?(WA.assModo||'eu'):'eu';}
+function waAssSelect(sel){
+  const m=WA.assModo||'eu';
+  const eu=WA.eu&&WA.eu.usuario_id;
+  const dono=sel.atendente_id&&sel.atendente_id!==eu?String(sel.atendente_nome||'').trim().split(/\s+/)[0]:'';
+  const ops=[['eu','Com meu nome']];
+  if(dono)ops.push(['consultor','Nome do consultor ('+dono+')']);
+  ops.push(['nenhum','Sem nome']);
+  const v=ops.some(function(o){return o[0]===m;})?m:'eu';
+  return '<select class="waass'+(v!=='eu'?' off':'')+'" id="waass" aria-label="Assinatura da mensagem" title="Nome que vai na frente das próximas mensagens desta conversa">'
+    +ops.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';
+}
+
 /* *texto* do WhatsApp vira negrito (assinatura "*Roberta*:" do wa-send v6, 30/11/2026). Recebe texto já escapado. */
 function waNegrito(t){return String(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>');}
 
@@ -5353,8 +5367,7 @@ function renderThread(sel){
   h+='<div class="wamodo">'
     +(podeResp?'<button data-modo="msg"'+(WA.modo==='msg'?' class="on"':'')+'>Responder ao contato</button>':'')
     +'<button class="nt'+(WA.modo==='nota'?' on':'')+'" data-modo="nota" title="Só a equipe vê. Use @ para chamar alguém.">&#128274; Nota interna</button>'
-    +(podeResp&&WA.modo!=='nota'&&vt?'<button class="waass'+(WA.semNome?' off':'')+'" id="waass" title="'+(WA.semNome?'As próximas mensagens desta conversa saem sem nome. Clique para voltar a assinar.':'As mensagens saem com o seu nome na frente. Clique para enviar sem nome (em nome de outro consultor).')+'">'
-      +(WA.semNome?'Sem nome':'Com meu nome')+'</button>':'')
+    +(podeResp&&WA.modo!=='nota'&&isAdmin()?waAssSelect(sel):'')
     +'</div>';
   if(WA.modo==='nota'){
     h+='<div class="wacomp nota">'
@@ -5530,7 +5543,7 @@ function waLigar(){
   const et=$('waetiq');if(et)et.onclick=function(){waEtiquetas();};
   const send=$('wasend');
   if(send)send.onclick=function(){waEnviar();};
-  const ass=$('waass');if(ass)ass.onclick=function(){WA.semNome=!WA.semNome;renderConversas();};
+  const ass=$('waass');if(ass)ass.onchange=function(){WA.assModo=ass.value;ass.classList.toggle('off',ass.value!=='eu');};
   const txt=$('watxt');
   if(txt){
     if((!$('wabusca')||document.activeElement!==$('wabusca'))&&document.activeElement!==$('wantxt'))txt.focus();
@@ -5572,7 +5585,7 @@ function waTrocaAgente(v){
 }
 
 async function waAbrir(id){
-  if(WA.sel!==id){WA.modo='msg';WA.semNome=false;}
+  if(WA.sel!==id){WA.modo='msg';WA.assModo='eu';}
   WA.sel=id;WA.msgs=[];WA.notas=[];
   renderConversas();
   await waMsgs(id);
@@ -5704,7 +5717,7 @@ async function waArquivo(f){
     const b=$('wafok');b.disabled=true;b.textContent='Enviando...';
     try{
       const b64=await waLerB64(f);
-      await waFn('wa-send',{acao:'midia',conversa_id:WA.sel,base64:b64,mime:f.type||'application/octet-stream',nome:f.name,legenda:$('waleg')?$('waleg').value:'',assinar:!WA.semNome});
+      await waFn('wa-send',{acao:'midia',conversa_id:WA.sel,base64:b64,mime:f.type||'application/octet-stream',nome:f.name,legenda:$('waleg')?$('waleg').value:'',assinatura:waAssModo()});
       if(url)URL.revokeObjectURL(url);
       uiModalClose();toast('Arquivo enviado.');await waCarregar();
     }catch(e){toast(waErro(e,'Não foi possível enviar: '+(e.message||e)));b.disabled=false;b.textContent='Enviar';}
@@ -5963,7 +5976,7 @@ async function waEnviar(template){
       conversa_id:c.id,
       texto:template?null:corpo,
       template:template||null,
-      assinar:!WA.semNome
+      assinatura:waAssModo()
     });
     if(txt)txt.value='';
     await waCarregar();
