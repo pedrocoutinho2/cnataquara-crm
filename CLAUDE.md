@@ -589,3 +589,14 @@ do Box do consultor dono do lead (`POST /Prospect/Save` do Box, JSON).
 - No JSON do Box, `Receptivo:true` = receptivo (o rádio da tela é invertido).
 
 Spec completa no vault: `10-cna/sistemas/integracao-crm-box.md`.
+
+## Agendamento presencial (30/11/2026)
+
+Coluna nova do funil B2C, `etapa = 'presencial'`, entre Respondeu e Experimental / Teste (cor `#7A3E9D`, da `PALETA`).
+Só front: `crm_leads.etapa` não tem check constraint e nenhuma função do banco lista etapas. Entrar na coluna
+(arrasto em `moveTo`, ficha ou cadastro novo) abre `vpAbrir`: data, hora, quem recebe (padrão = responsável do lead),
+como foi combinado e observação. Grava um **contato** em `crm_leads_interacoes` (tipo escolhido, `proximo_canal = 'visita'`),
+então entra na fila do CNA Box e na fila de alertas como qualquer contato, e espelha em `crm_agenda_eventos`
+(categoria Comercial, responsável = quem recebe, `gcal_sync` off). Lead com visita futura já marcada não reabre o modal.
+Relatórios: `FIDX.presencial = 2` (conta como Respondeu; não é degrau do `FUNIL`). A sugestão de etapa por IA
+(`wa-evolution-webhook`) não conhece a coluna. Teste: `qa/agendamento-presencial.test.mjs`.
