@@ -1089,6 +1089,9 @@ body.waFull .stats{display:none}
 .wamodo button{border:1px solid var(--line);background:var(--white);border-radius:var(--r-pill);padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer;color:var(--gray)}
 .wamodo button.on{background:var(--pastelBlue);border-color:var(--blue);color:var(--blue)}
 .wamodo button.nt.on{background:var(--warnBg);border-color:var(--warn);color:var(--warn)}
+/* assinatura (30/11/2026): gestão pode enviar sem o próprio nome */
+.wamodo .waass{margin-left:auto}
+.wamodo button.waass.off{background:var(--warnBg);border-color:var(--warn);color:var(--warn)}
 .wamodo+.wacomp,.wamodo+.wafechada{border-top:none}
 .wacomp.nota{background:var(--warnBg)}
 .wacomp.nota textarea{background:var(--white);border-color:var(--warn)}
@@ -5349,7 +5352,10 @@ function renderThread(sel){
   if(!podeResp&&WA.modo!=='nota')WA.modo='nota';
   h+='<div class="wamodo">'
     +(podeResp?'<button data-modo="msg"'+(WA.modo==='msg'?' class="on"':'')+'>Responder ao contato</button>':'')
-    +'<button class="nt'+(WA.modo==='nota'?' on':'')+'" data-modo="nota" title="Só a equipe vê. Use @ para chamar alguém.">&#128274; Nota interna</button></div>';
+    +'<button class="nt'+(WA.modo==='nota'?' on':'')+'" data-modo="nota" title="Só a equipe vê. Use @ para chamar alguém.">&#128274; Nota interna</button>'
+    +(podeResp&&WA.modo!=='nota'&&vt?'<button class="waass'+(WA.semNome?' off':'')+'" id="waass" title="'+(WA.semNome?'As próximas mensagens desta conversa saem sem nome. Clique para voltar a assinar.':'As mensagens saem com o seu nome na frente. Clique para enviar sem nome (em nome de outro consultor).')+'">'
+      +(WA.semNome?'Sem nome':'Com meu nome')+'</button>':'')
+    +'</div>';
   if(WA.modo==='nota'){
     h+='<div class="wacomp nota">'
       +'<div class="wamentwrap"><textarea id="wantxt" rows="1" placeholder="Nota para a equipe (@ chama alguém)" title="Só a equipe vê. Enter salva, Shift+Enter quebra a linha."></textarea><div class="wamentpop" id="wamentpop"></div></div>'
@@ -5524,6 +5530,7 @@ function waLigar(){
   const et=$('waetiq');if(et)et.onclick=function(){waEtiquetas();};
   const send=$('wasend');
   if(send)send.onclick=function(){waEnviar();};
+  const ass=$('waass');if(ass)ass.onclick=function(){WA.semNome=!WA.semNome;renderConversas();};
   const txt=$('watxt');
   if(txt){
     if((!$('wabusca')||document.activeElement!==$('wabusca'))&&document.activeElement!==$('wantxt'))txt.focus();
@@ -5565,7 +5572,7 @@ function waTrocaAgente(v){
 }
 
 async function waAbrir(id){
-  if(WA.sel!==id)WA.modo='msg';
+  if(WA.sel!==id){WA.modo='msg';WA.semNome=false;}
   WA.sel=id;WA.msgs=[];WA.notas=[];
   renderConversas();
   await waMsgs(id);
@@ -5697,7 +5704,7 @@ async function waArquivo(f){
     const b=$('wafok');b.disabled=true;b.textContent='Enviando...';
     try{
       const b64=await waLerB64(f);
-      await waFn('wa-send',{acao:'midia',conversa_id:WA.sel,base64:b64,mime:f.type||'application/octet-stream',nome:f.name,legenda:$('waleg')?$('waleg').value:''});
+      await waFn('wa-send',{acao:'midia',conversa_id:WA.sel,base64:b64,mime:f.type||'application/octet-stream',nome:f.name,legenda:$('waleg')?$('waleg').value:'',assinar:!WA.semNome});
       if(url)URL.revokeObjectURL(url);
       uiModalClose();toast('Arquivo enviado.');await waCarregar();
     }catch(e){toast(waErro(e,'Não foi possível enviar: '+(e.message||e)));b.disabled=false;b.textContent='Enviar';}
@@ -5955,7 +5962,8 @@ async function waEnviar(template){
     await waFn('wa-send',{
       conversa_id:c.id,
       texto:template?null:corpo,
-      template:template||null
+      template:template||null,
+      assinar:!WA.semNome
     });
     if(txt)txt.value='';
     await waCarregar();

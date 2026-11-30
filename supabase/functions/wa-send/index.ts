@@ -1,4 +1,4 @@
-// wa-send v6 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
+// wa-send v7 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md (W2). Dívida nº 3 fechada aqui:
 //   - exige o token de sessão do CRM (crm_wa_sessao, nível 2 em 'conversas'); a chave anon sozinha não envia
 //   - conversa e conta sempre da unidade da sessão; número avulso usa o número principal da unidade (v5)
@@ -18,6 +18,9 @@
 //   envia (crm_usuarios.nome) na frente: "*Roberta*: ...". Vale para qualquer número: todos podem usar um só.
 //   Mídia sem legenda leva "*Roberta*" como legenda (áudio não tem legenda). Não duplica se o texto já começa com a
 //   assinatura (edição). Template da Cloud API não muda. O texto gravado é o que o contato recebeu.
+// v7 (30/11/2026): envio sem nome. { assinar: false } manda sem a assinatura, para quem escreve em nome de outro
+//   consultor. Só a gestão (crm_wa_ve_tudo) pode; para os demais o campo é ignorado e a mensagem sai assinada.
+//   Edição mantém o estado da original: só assina de novo se a mensagem editada já tinha a assinatura de quem edita.
 // Transporte por conta: 'cloud' (Meta Cloud API, janela de 24h e template) ou 'evolution' (sessão por QR).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -183,7 +186,9 @@ async function acao(b: J, s: J, conta: J, conversa: J): Promise<Response> {
     if (tipo === 'editar') {
       const bruto = String(b.texto ?? '').trim();
       if (!bruto) return json({ erro: 'mensagem vazia' }, 400);
-      const texto = assinar(await nomeAssinatura(s.usuario_id), bruto)!;
+      const nomeEd = await nomeAssinatura(s.usuario_id);
+      const tinha = !!nomeEd && String(m.texto ?? '').startsWith(`*${nomeEd}*`);
+      const texto = tinha ? assinar(nomeEd, bruto)! : bruto;
       await evo(conta, '/chat/updateMessage', { number: conversa.wa_id, key, text: texto });
       await db.from('crm_wa_mensagens').update({ texto, editada: true }).eq('id', m.id);
       return json({ ok: true });
@@ -202,7 +207,7 @@ async function acao(b: J, s: J, conta: J, conversa: J): Promise<Response> {
     const tipoMsg = audio ? 'audio' : mt === 'image' ? 'imagem' : mt === 'video' ? 'video' : 'documento';
     const nome = String(b.nome ?? `arquivo.${EXT[mime] ?? 'bin'}`).slice(0, 120);
     const legendaBruta = (b.legenda ?? '').toString().trim() || null;
-    const legenda = audio ? legendaBruta : assinar(await nomeAssinatura(s.usuario_id), legendaBruta);
+    const legenda = audio || !s.assina ? legendaBruta : assinar(await nomeAssinatura(s.usuario_id), legendaBruta);
     const { data: msg, error } = await db.from('crm_wa_mensagens').insert({
       conversa_id: conversa.id, direcao: 'saida', tipo: tipoMsg, texto: legenda, midia_mime: mime, midia_nome: audio ? null : nome,
       status: 'pendente', autor_id: s.usuario_id, wa_timestamp: new Date().toISOString(),
@@ -247,6 +252,12 @@ Deno.serve(async (req) => {
     return json({ erro: m, detalhe: m === 'sem_permissao' ? 'Seu acesso a Conversas não permite enviar.' : 'Sessão expirada. Entre de novo.' }, m === 'sem_permissao' ? 403 : 401);
   }
   const unidade: string = s.unidade;
+  // v7: sem assinatura só para a gestão
+  s.assina = true;
+  if (b.assinar === false) {
+    const { data: vtAss } = await db.rpc('crm_wa_ve_tudo', { p_usuario: s.usuario_id, p_unidade: unidade });
+    s.assina = !vtAss;
+  }
 
   let texto: string | null = (b.texto ?? '').toString().trim() || null;
   const templateNome: string | null = b.template ? String(b.template) : null;
@@ -315,7 +326,7 @@ Deno.serve(async (req) => {
     }
 
     // 3b. assinatura (v6): só no texto livre; template da Cloud API tem corpo aprovado e não muda
-    if (texto && !tpl) texto = assinar(await nomeAssinatura(s.usuario_id), texto);
+    if (texto && !tpl && s.assina) texto = assinar(await nomeAssinatura(s.usuario_id), texto);
 
     // 4. grava como pendente antes de chamar o provedor, para nada sumir se a API falhar
     const previa = tpl ? (texto ?? `[template: ${tpl.nome}]`) : texto;
