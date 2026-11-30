@@ -5119,12 +5119,14 @@ async function waPainel(){
   WA.agentes=(p&&p.agentes)||[];
   WA.semDono=Number(p&&p.sem_dono)||0;
   WA.transfMim=Number(p&&p.transf_para_mim)||0;
+  WA.acompN=Number(p&&p.acompanho)||0;
   if(WA.contaSel&&!WA.contas.some(function(c){return c.id===WA.contaSel;}))WA.contaSel=null;
 }
 
 async function waCarregar(render){
   const args={p_conta_id:WA.contaSel||null,p_limite:500};
-  if(WA.agente==='__sem__')args.p_sem_dono=true;
+  if(WA.status==='acomp')args.p_acompanho=true;
+  else if(WA.agente==='__sem__')args.p_sem_dono=true;
   else if(WA.agente)args.p_atendente=WA.agente;
   try{
     WA.conversas=(await waRpc('crm_wa_conversas_listar',args))||[];
@@ -5199,7 +5201,7 @@ function renderAgentes(){
 
 function renderLista(lista){
   const vt=waVeTudo();
-  let titulo=vt?(WA.agente==='__sem__'?'Sem dono':(WA.agente?waAgNome(WA.agente):'Todas da unidade')):'Minhas conversas';
+  let titulo=WA.status==='acomp'?'Acompanhando':(vt?(WA.agente==='__sem__'?'Sem dono':(WA.agente?waAgNome(WA.agente):'Todas da unidade')):'Minhas conversas');
   let h='<div class="wacol lista">';
   h+='<div class="walhead"><div class="wat">'+esc(titulo)+'</div>'
     +(podeEditar('conversas')&&WA.contas.length?'<button class="wanova" id="wanova" title="Começar conversa com um número">+ Nova conversa</button>':'')
@@ -5225,7 +5227,7 @@ function renderLista(lista){
   const ops=[['abertas','Abertas',waContagem(function(c){return c.status!=='resolvida';})],
              ['nao','Não lidas',waContagem(function(c){return c.nao_lidas>0;})],
              ['resolvidas','Resolvidas',null],['todas','Todas',null]];
-  const nAc=waContagem(function(c){return c.acompanho;});
+  const nAc=Number(WA.acompN)||0;
   if(nAc||WA.status==='acomp')ops.splice(2,0,['acomp','Acompanhando',nAc]);
   if(nMe||WA.status==='ment')ops.splice(2,0,['ment','Menções',nMe]);
   h+='<div class="wafiltros">'+ops.map(function(o){
@@ -5244,7 +5246,7 @@ function renderLista(lista){
       h+='<div class="wai'+(c.id===WA.sel?' on':'')+(c.nao_lidas?' unread':'')+'" data-c="'+c.id+'">'
         +'<span class="av" style="background:'+waCor(n)+'">'+esc(waIni(n))+'</span>'
         +'<span class="mid"><span class="row1"><span class="n">'+esc(n)+'</span><span class="t">'+esc(waQuando(c.ultima_mensagem_em))+'</span></span>'
-        +'<span class="row2"><span class="p">'+esc(c.ultima_previa||'Sem mensagens')+'</span>'
+        +'<span class="row2"><span class="p">'+esc(String(c.ultima_previa||'Sem mensagens').replace(/\*([^*\n]+)\*/g,'$1'))+'</span>'
         +(c.nao_lidas?'<span class="nl">'+c.nao_lidas+'</span>':(j.aberta&&!j.evo?'<span class="waj ok">24h</span>':''))+'</span>'
         +'<span class="row3">'
         +(c.lead?'<span class="watag lead">'+esc(waEtapaNome(c.lead.etapa))+'</span>':'<span class="watag">sem lead</span>')
@@ -5261,6 +5263,9 @@ function renderLista(lista){
   h+='</div></div>';
   return h;
 }
+
+/* *texto* do WhatsApp vira negrito (assinatura "*Roberta*:" do wa-send v6, 30/11/2026). Recebe texto já escapado. */
+function waNegrito(t){return String(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>');}
 
 function waEtapaNome(id){
   try{const s=(CFG.leads.stages||[]).find(function(x){return x.id===id;});return s?(s.n||s.nome||id):id;}catch(_){return id;}
@@ -5325,7 +5330,7 @@ function renderThread(sel){
     if(waPodeAgir(sel,m))h+='<button class="wamact" data-mact="'+esc(m.id)+'" aria-label="Ações da mensagem">&#8964;</button>';
     if(sai&&m.autor_id&&vt)h+='<div class="aut">'+esc(waAgNome(m.autor_id)||'')+'</div>';
     if(m.midia_path)h+=waMidiaHTML(m);
-    if(m.texto||!m.midia_path)h+='<div class="tx">'+esc(m.texto||'['+m.tipo+']')+'</div>';
+    if(m.texto||!m.midia_path)h+='<div class="tx">'+waNegrito(esc(m.texto||'['+m.tipo+']'))+'</div>';
     h+='<div class="meta">'
       +(sai&&m.template_nome?'<span>template</span>':'')
       +(m.apagada?'<span class="apg">&#128683; apagada no WhatsApp</span>':'')
@@ -5490,7 +5495,10 @@ function waLigar(){
   const bus=$('wabusca');
   if(bus)bus.oninput=function(){WA.busca=bus.value;renderConversas();};
   document.querySelectorAll('.wafiltros button').forEach(function(b){
-    b.onclick=function(){WA.status=b.dataset.f;renderConversas();};
+    b.onclick=function(){
+      const ant=WA.status;WA.status=b.dataset.f;
+      if(ant==='acomp'||WA.status==='acomp'){WA.sel=null;WA.msgs=[];waCarregar(true);}else renderConversas();
+    };
   });
   document.querySelectorAll('.wai').forEach(function(el){
     el.onclick=function(){waAbrir(el.dataset.c);};
@@ -5551,7 +5559,7 @@ function waLigar(){
 }
 
 function waTrocaAgente(v){
-  WA.agente=v||'';WA.sel=null;WA.msgs=[];
+  WA.agente=v||'';WA.sel=null;WA.msgs=[];if(WA.status==='acomp')WA.status='abertas';
   $('board').querySelector('#walista')&&($('walista').innerHTML='<div class="wavazio">Carregando...</div>');
   waCarregar(true);
 }

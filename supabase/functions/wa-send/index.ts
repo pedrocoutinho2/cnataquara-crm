@@ -1,4 +1,4 @@
-// wa-send v5 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
+// wa-send v6 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md (W2). Dívida nº 3 fechada aqui:
 //   - exige o token de sessão do CRM (crm_wa_sessao, nível 2 em 'conversas'); a chave anon sozinha não envia
 //   - conversa e conta sempre da unidade da sessão; número avulso usa o número principal da unidade (v5)
@@ -14,6 +14,10 @@
 //   Editar e apagar só em mensagem enviada pela escola.
 // v5 (25/11/2026): conversa NOVA (por número) sai sempre pelo número principal da unidade
 //   (crm_wa_contas.principal); conta_id do cliente é ignorado. Os outros números só continuam conversas existentes.
+// v6 (30/11/2026): assinatura por atendente. Texto, prévia de template e legenda saem com o primeiro nome de quem
+//   envia (crm_usuarios.nome) na frente: "*Roberta*: ...". Vale para qualquer número: todos podem usar um só.
+//   Mídia sem legenda leva "*Roberta*" como legenda (áudio não tem legenda). Não duplica se o texto já começa com a
+//   assinatura (edição). Template da Cloud API não muda. O texto gravado é o que o contato recebeu.
 // Transporte por conta: 'cloud' (Meta Cloud API, janela de 24h e template) ou 'evolution' (sessão por QR).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -44,6 +48,19 @@ function chave(num: string | null | undefined): string | null {
   if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
   if (d.length < 10) return null;
   return d.slice(0, 2) + d.slice(-8);
+}
+
+// Assinatura "*Nome*:" (v6): primeiro nome de quem envia.
+async function nomeAssinatura(usuarioId: string): Promise<string> {
+  const { data } = await db.from('crm_usuarios').select('nome').eq('id', usuarioId).maybeSingle();
+  return String(data?.nome ?? '').trim().split(/\s+/)[0] ?? '';
+}
+function assinar(nome: string, texto: string | null): string | null {
+  if (!nome) return texto;
+  const tag = `*${nome}*`;
+  if (!texto) return tag;
+  if (texto.startsWith(tag)) return texto;
+  return `${tag}: ${texto}`;
 }
 
 const ERROS_SESSAO = ['sessao_invalida', 'unidade_nao_escolhida', 'sem_permissao'];
@@ -164,8 +181,9 @@ async function acao(b: J, s: J, conta: J, conversa: J): Promise<Response> {
     }
     if (!fromMe) return json({ erro: 'so_mensagem_da_escola', detalhe: 'Só dá para editar ou apagar mensagem enviada pela escola.' }, 409);
     if (tipo === 'editar') {
-      const texto = String(b.texto ?? '').trim();
-      if (!texto) return json({ erro: 'mensagem vazia' }, 400);
+      const bruto = String(b.texto ?? '').trim();
+      if (!bruto) return json({ erro: 'mensagem vazia' }, 400);
+      const texto = assinar(await nomeAssinatura(s.usuario_id), bruto)!;
       await evo(conta, '/chat/updateMessage', { number: conversa.wa_id, key, text: texto });
       await db.from('crm_wa_mensagens').update({ texto, editada: true }).eq('id', m.id);
       return json({ ok: true });
@@ -183,7 +201,8 @@ async function acao(b: J, s: J, conta: J, conversa: J): Promise<Response> {
     const mt = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : 'document';
     const tipoMsg = audio ? 'audio' : mt === 'image' ? 'imagem' : mt === 'video' ? 'video' : 'documento';
     const nome = String(b.nome ?? `arquivo.${EXT[mime] ?? 'bin'}`).slice(0, 120);
-    const legenda = (b.legenda ?? '').toString().trim() || null;
+    const legendaBruta = (b.legenda ?? '').toString().trim() || null;
+    const legenda = audio ? legendaBruta : assinar(await nomeAssinatura(s.usuario_id), legendaBruta);
     const { data: msg, error } = await db.from('crm_wa_mensagens').insert({
       conversa_id: conversa.id, direcao: 'saida', tipo: tipoMsg, texto: legenda, midia_mime: mime, midia_nome: audio ? null : nome,
       status: 'pendente', autor_id: s.usuario_id, wa_timestamp: new Date().toISOString(),
@@ -229,7 +248,7 @@ Deno.serve(async (req) => {
   }
   const unidade: string = s.unidade;
 
-  const texto: string | null = (b.texto ?? '').toString().trim() || null;
+  let texto: string | null = (b.texto ?? '').toString().trim() || null;
   const templateNome: string | null = b.template ? String(b.template) : null;
 
   try {
@@ -294,6 +313,9 @@ Deno.serve(async (req) => {
         tpl = { nome: templateNome, idioma: String(b.template_idioma ?? 'pt_BR'), vars: Array.isArray(b.variaveis) ? b.variaveis.map(String) : [] };
       } else if (!texto) return json({ erro: 'mensagem vazia' }, 400);
     }
+
+    // 3b. assinatura (v6): só no texto livre; template da Cloud API tem corpo aprovado e não muda
+    if (texto && !tpl) texto = assinar(await nomeAssinatura(s.usuario_id), texto);
 
     // 4. grava como pendente antes de chamar o provedor, para nada sumir se a API falhar
     const previa = tpl ? (texto ?? `[template: ${tpl.nome}]`) : texto;
