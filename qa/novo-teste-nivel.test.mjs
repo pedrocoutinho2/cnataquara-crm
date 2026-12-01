@@ -36,12 +36,17 @@ async function abrir(cfg = {}) {
       if (path === '/crm_leads' && opt.method === 'POST') return [Object.assign({ id: 'Lnovo' }, body)];
       if (path.startsWith('/crm_leads?id=eq.') && opt.method === 'PATCH') return [{ id: path.split('eq.')[1], etapa: body.etapa }];
       if (path.startsWith('/crm_tn_agendamentos?select=*&lead_id')) return [];
+      if (path === '/crm_leads?select=id,nome,whatsapp,responsavel&etapa=eq.experimental') return [
+        { id: 'E1', nome: 'Sem Teste', responsavel: 'Roberta' }, { id: 'E2', nome: 'Com Teste', responsavel: 'Roberta' },
+        { id: 'E3', nome: 'De Outra', responsavel: 'Patrick' }];
+      if (path.startsWith('/crm_tn_agendamentos?select=lead_id&status=neq.cancelado')) return [{ lead_id: 'E2' }];
       if (path === '/rpc/crm_tn_agendar') return { id: 'A1', lead_id: body.p_lead_id, data: body.p_data, hora_inicio: body.p_hora_inicio,
         hora_fim: '15:00', aplicador: body.p_aplicador, modalidade: body.p_modalidade || 'presencial', email: body.p_email, nome_aluno: 'X' };
       if (path === '/crm_agenda_eventos' && opt.method === 'POST') return [Object.assign({ id: 'E1' }, body)];
       return [];
     };
     window.agdSyncEvento = async () => null;
+    window.QA_loadAlerts = window.loadAlerts;
     window.loadAlerts = () => {};
     QA.amanha = amanha;
   }, cfg);
@@ -143,5 +148,27 @@ test('lead em Negociação não volta de coluna', async () => {
     const q = await page.evaluate(() => QA);
     assert.ok(!q.api.some(a => a[1] === 'PATCH' && a[0] === '/crm_leads?id=eq.L8'));
     assert.deepEqual(evento(q)[2].convidados, ['marianna.agenda@exemplo.com', 'acompanha@exemplo.com']);
+  } finally { await browser.close(); }
+});
+
+test('entrou na coluna: modal obrigatório sem "Agora não"; fechar cobra', async () => {
+  const { browser, page } = await abrir();
+  try {
+    await page.evaluate(() => { window.toast = m => { QA.toast = m; }; return tnAbrirAgendamento({ id: 'L7', nome: 'Caio', etapa: 'experimental' }, { obrig: true }); });
+    await page.waitForSelector('#tn_ok');
+    assert.equal(await page.$('#tn_cancel'), null);
+    assert.match(await page.textContent('#gmbody'), /Teste obrigat/);
+    await page.evaluate(() => uiModalClose());
+    assert.match(await page.evaluate(() => QA.toast), /cobrando/);
+  } finally { await browser.close(); }
+});
+
+test('fila e card cobram lead em teste sem teste marcado', async () => {
+  const { browser, page } = await abrir();
+  try {
+    await page.evaluate(() => QA_loadAlerts());
+    const r = await page.evaluate(() => ({ sem: TNSEMTESTE, itens: AGITENS.filter(i => i.rot === 'Teste de nível').map(i => i.id) }));
+    assert.deepEqual(r.sem, { E1: 1, E3: 1 });
+    assert.deepEqual(r.itens, ['E1']);
   } finally { await browser.close(); }
 });

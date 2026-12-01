@@ -565,6 +565,12 @@ pessoa (`20261201135609_tn_agendar_horario_livre`). `crm_configs.tn_convidados` 
 teste da unidade. Edição pela gestão em Grade semanal > "Quem aplica e quem acompanha". Teste:
 `qa/novo-teste-nivel.test.mjs`.
 
+**Entrar na coluna Experimental / Teste** (arrasto ou ficha) abre o agendamento em modo obrigatório
+(`tnAbrirAgendamento(lead,{obrig:true})`): sem botão "Agora não". Fechar não desfaz a etapa (decisão do
+Pedro, 01/12/2026: fica e cobra). A cobrança sai de `loadAlerts`: lead em `experimental` sem nenhum teste
+não cancelado vira `TNSEMTESTE` (etiqueta "sem teste marcado" no card, para todos) e item na fila do
+responsável. Horário livre tem 30 min por padrão.
+
 ## Integração CRM → CNA Box (05/11/2026)
 
 Cada contato registrado no B2C (fora notas) entra em `crm_box_fila` pelo trigger

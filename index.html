@@ -2958,6 +2958,8 @@ function cardEl(s,st,showStage){
     var _pend=pendenciasLead(s);
     if(_pv&&_pv.txt==='Definir in\u00edcio das aulas')_pend=_pend.filter(function(x){return x!=='in\u00edcio das aulas';});
     if(_pend.length)pdTag='<span class="agt pend" title="Salvar grava assim mesmo. Complete quando tiver o dado.">&#9888; falta '+esc(_pend.join(', '))+'</span>';
+    if(s.etapa==='experimental'&&TNSEMTESTE&&TNSEMTESTE[s.id])
+      pdTag+='<span class="agt pend" title="Lead em Experimental / Teste precisa de teste marcado. Abra a ficha e use Agendar teste de n\u00edvel.">&#128221; sem teste marcado</span>';
     var _bx=boxFaltaLead(s);
     if(_bx.length)pdTag+='<span class="agt pend" title="Vai para o CNA Box com valor provis\u00f3rio. Pergunte ao cliente e preencha na ficha: o pr\u00f3ximo contato corrige o Box.">&#128203; Box: falta '+esc(_bx.join(', '))+'</span>';
     /* A52: tentativas sem retorno. A partir de 3 o card avisa em vermelho \u2014
@@ -7260,6 +7262,31 @@ async function loadAlerts(){
         hora:agdMenos(hi,ev.lembrete_min),horaEv:hi,agenda:true,rot:'Agenda',
         etapa:(ev.responsavel===currentUser?'Você é o responsável':'Convidado')+' · '+hi});
     });
+  }catch(e){}
+
+  /* lead em Experimental / Teste sem teste marcado: cobra no card (de todos) e
+     na fila de quem e' responsavel. Nao bloqueia nada. */
+  try{
+    const exp=await api('/crm_leads?select=id,nome,whatsapp,responsavel&etapa=eq.experimental');
+    const sem={};
+    if(exp&&exp.length){
+      const ids=exp.map(function(l){return l.id;});
+      const com={};
+      for(var j=0;j<ids.length;j+=150){
+        const ag=await api('/crm_tn_agendamentos?select=lead_id&status=neq.cancelado&lead_id=in.('+ids.slice(j,j+150).join(',')+')');
+        (ag||[]).forEach(function(a){com[a.lead_id]=1;});
+      }
+      exp.forEach(function(l){
+        if(com[l.id])return;
+        sem[l.id]=1;
+        if(l.responsavel===currentUser)
+          itens.push({tab:'leads',id:l.id,nome:l.nome,whatsapp:l.whatsapp,data:hoje,hora:'00:00',
+            rot:'Teste de n\u00edvel',etapa:'Experimental sem teste marcado',canal:'teste_nivel'});
+      });
+    }
+    const mudou=JSON.stringify(sem)!==JSON.stringify(TNSEMTESTE||{});
+    TNSEMTESTE=sem;
+    if(mudou&&tab==='leads'&&CFG[tab])render();
   }catch(e){}
 
   AGITENS=itens;
@@ -14966,6 +14993,7 @@ async function tnCarregaCfg(force){
    sem isso, a ficha nao sabe se o lead ja tem teste marcado e o botao teria que
    aparecer para todo mundo, o tempo todo. */
 var TNATIVOS=null;
+var TNSEMTESTE=null;   /* {lead_id:1} dos leads em Experimental / Teste sem teste marcado (loadAlerts) */
 async function tnCarregaAtivos(force){
   if(TNATIVOS&&!force)return TNATIVOS;
   TNATIVOS={};
@@ -15053,14 +15081,24 @@ async function tnAposEtapaTeste(id){
   tnSyncBotaoFicha();
   if(tnAtivoDe(id))return;
   var lead=(DATA.leads||[]).find(function(x){return x.id===id;});
-  if(lead)tnAbrirAgendamento(lead);
+  if(lead)tnAbrirAgendamento(lead,{obrig:true});
 }
 
-async function tnAbrirAgendamento(lead){
+async function tnAbrirAgendamento(lead,o){
+  o=o||{};
   TN.lead=lead;TN.sel=null;TN.modSel='';TN.fmod='';TN.dia='';TN.mes='';TN.ja=null;
-  TN.ap='';TN.livre=false;TN.lv={data:'',hora:'',dur:40,mod:'presencial'};
+  TN.ap='';TN.livre=false;TN.lv={data:'',hora:'',dur:30,mod:'presencial'};
+  TN.obrig=!!o.obrig;TN.feito=false;
   uiModal('Agendar teste de n\u00edvel',(lead.nome||'')+(lead.id?'':' \u00b7 lead novo')+(lead.responsavel?' \u00b7 '+lead.responsavel:''),
-    '<div class="tnvazio">Carregando hor\u00e1rios dispon\u00edveis...</div>','');
+    '<div class="tnvazio">Carregando hor\u00e1rios dispon\u00edveis...</div>','',
+    function(){
+      /* entrou na coluna e fechou sem marcar: fica, mas cobra no card e na fila */
+      if(TN.obrig&&!TN.feito&&!TN.ja){
+        toast('Teste n\u00e3o marcado. O lead fica em Experimental / Teste cobrando at\u00e9 o teste ser agendado.');
+        loadAlerts();
+      }
+      TN.obrig=false;
+    });
   await tnCarregaCfg();
   if(lead.id)try{
     /* lead que ja tem teste marcado nao ganha um segundo por engano */
@@ -15147,7 +15185,7 @@ function tnTemNoMes(ym){
 function tnLeLivre(){
   if($('tn_ldata'))TN.lv.data=$('tn_ldata').value||'';
   if($('tn_lhora'))TN.lv.hora=$('tn_lhora').value||'';
-  if($('tn_ldur'))TN.lv.dur=+$('tn_ldur').value||40;
+  if($('tn_ldur'))TN.lv.dur=+$('tn_ldur').value||30;
   if($('tn_lmod'))TN.lv.mod=$('tn_lmod').value||'presencial';
   if($('tn_email'))TN.lv.email=$('tn_email').value;
   if($('tn_obs'))TN.lv.obs=$('tn_obs').value;
@@ -15171,7 +15209,7 @@ function tnDesenhaAgendar(){
     h+='<div class="agform">'+
       '<div><label>Data</label><input id="tn_ldata" type="date" min="'+hojeISO()+'" value="'+esc(TN.lv.data||'')+'"></div>'+
       '<div><label>Hora</label><input id="tn_lhora" type="time" value="'+esc(TN.lv.hora||'')+'"></div>'+
-      '<div><label>Dura\u00e7\u00e3o (min)</label><input id="tn_ldur" type="number" min="10" max="240" step="5" value="'+(TN.lv.dur||40)+'"></div>'+
+      '<div><label>Dura\u00e7\u00e3o (min)</label><input id="tn_ldur" type="number" min="10" max="240" step="5" value="'+(TN.lv.dur||30)+'"></div>'+
       '<div><label>Modalidade</label><select id="tn_lmod">'+
         ['presencial','online'].map(function(m){return '<option value="'+m+'"'+(TN.lv.mod===m?' selected':'')+'>'+tnMod(m)+'</option>';}).join('')+
       '</select></div></div>';
@@ -15206,10 +15244,12 @@ function tnDesenhaAgendar(){
      '<textarea id="tn_obs" class="ataarea sm" placeholder="O que quem vai aplicar precisa saber antes do teste">'+esc(TN.lv.obs||'')+'</textarea></div>'+
      '</div>';
 
+  if(TN.obrig)h='<div class="tnjaha" style="margin-bottom:12px"><b>Teste obrigat\u00f3rio</b>'+
+    '<span>Lead em Experimental / Teste precisa de teste marcado: quem aplica, dia, hor\u00e1rio e modalidade.</span></div>'+h;
   $('gmbody').innerHTML=h;
   $('gmfoot').style.display='';
   $('gmfoot').innerHTML='<button class="btn primary" id="tn_ok">Agendar teste</button>'+
-                       '<button class="btn" id="tn_cancel">Agora n\u00e3o</button>';
+                       (TN.obrig?'':'<button class="btn" id="tn_cancel">Agora n\u00e3o</button>');
 
   $('gmbody').querySelectorAll('.tnchip[data-ap]').forEach(function(b){
     b.onclick=async function(){
@@ -15246,7 +15286,7 @@ function tnDesenhaAgendar(){
   $('gmbody').querySelectorAll('[data-modsel]').forEach(function(b){
     b.onclick=function(){TN.modSel=b.dataset.modsel;tnDesenhaAgendar();};
   });
-  $('tn_cancel').onclick=uiModalClose;
+  if($('tn_cancel'))$('tn_cancel').onclick=uiModalClose;
   $('tn_ok').onclick=tnConfirmar;
 }
 
@@ -15302,7 +15342,7 @@ async function tnConfirmar(){
     mod=lv.mod;
     sl={data:lv.data,hora_inicio:lv.hora,aplicador:TN.ap};
     args={p_data:lv.data,p_hora_inicio:lv.hora,p_aplicador:TN.ap,p_modalidade:mod,
-          p_origem_tipo:'manual',p_duracao_min:lv.dur||40};
+          p_origem_tipo:'manual',p_duracao_min:lv.dur||30};
   }else{
     if(!TN.sel){toast('Escolha um hor\u00e1rio dispon\u00edvel.');return;}
     sl=TN.sel;mod=tnModEf();
@@ -15342,6 +15382,8 @@ async function tnConfirmar(){
     if(email&&!L.email)L.email=email;
   }
   if(TNATIVOS)TNATIVOS[lead.id]=ag;
+  if(TNSEMTESTE)delete TNSEMTESTE[lead.id];
+  TN.feito=true;
   tnSyncBotaoFicha();
   uiModalClose();
   if(tab==='testes')openTestes();else if(CFG[tab])render();
