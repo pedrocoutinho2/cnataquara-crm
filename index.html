@@ -14934,11 +14934,33 @@ function rtAuto(root){
      bloqueia": dois testes no mesmo horario com a mesma pessoa aplicando e' conflito
      fisico, nao pendencia de cadastro;
    - falha no Google nunca impede o agendamento (regra 14). */
-var TN={slots:[],grade:[],avulsos:[],agend:[],vista:'agenda',lead:null,sel:null,modSel:'',fmod:'',dias:60,porDia:{},dia:'',mes:'',ja:null,busy:false};
+var TN={slots:[],grade:[],avulsos:[],agend:[],vista:'agenda',lead:null,sel:null,modSel:'',fmod:'',dias:60,porDia:{},dia:'',mes:'',ja:null,busy:false,
+        ap:'',livre:false,lv:{data:'',hora:'',dur:40,mod:'presencial'}};
 var TNDOWS=['Domingo','Segunda','Ter\u00e7a','Quarta','Quinta','Sexta','S\u00e1bado'];
 var TNSTS={agendado:'Agendado',confirmado:'Confirmado',realizado:'Realizado',faltou:'Faltou',cancelado:'Cancelado'};
 
 function tnRPC(fn,args){return api('/rpc/'+fn,{method:'POST',body:JSON.stringify(args||{})});}
+
+/* Quem aplica e quem acompanha vem de crm_configs da unidade (nada de if por unidade):
+   tn_aplicadores = e-mails de LOGIN de quem pode aplicar (casamento por e-mail);
+   tn_convidados  = e-mails convidados em TODO teste da unidade, para acompanhar.
+   Sem tn_aplicadores, vale a regra antiga (pedagogico e coordenacao). */
+var TNCFG=null;
+async function tnCarregaCfg(force){
+  if(TNCFG&&!force)return TNCFG;
+  var c={apl:null,conv:[]};
+  try{
+    var r=await api('/crm_configs?select=chave,valor&chave=in.(tn_aplicadores,tn_convidados)');
+    (r||[]).forEach(function(x){
+      var v=[];try{v=JSON.parse(x.valor||'[]');}catch(e){v=[];}
+      if(!Array.isArray(v))v=[];
+      v=v.map(function(e){return String(e||'').trim().toLowerCase();}).filter(function(e){return e.indexOf('@')>0;});
+      if(x.chave==='tn_aplicadores')c.apl=v;else c.conv=v;
+    });
+  }catch(e){}
+  TNCFG=c;
+  return c;
+}
 
 /* Testes ativos por lead. Uma consulta por sess\u00e3o alimenta o bot\u00e3o da ficha:
    sem isso, a ficha nao sabe se o lead ja tem teste marcado e o botao teria que
@@ -14984,6 +15006,14 @@ function tnErro(e){
   return t.slice(0,140)||'N\u00e3o foi poss\u00edvel concluir.';
 }
 function tnAplicadores(){
+  if(TNCFG&&TNCFG.apl&&TNCFG.apl.length){
+    var c=[];
+    TNCFG.apl.forEach(function(e){
+      var u=(USERS||[]).find(function(x){return x.ativo!==false&&String(x.email||'').trim().toLowerCase()===e;});
+      if(u&&c.indexOf(u.nome)<0)c.push(u.nome);
+    });
+    if(c.length)return c;
+  }
   var l=(USERS||[]).filter(function(u){return u.ativo!==false&&(u.papel==='pedagogico'||u.papel==='coordenacao');})
                    .map(function(u){return u.nome;});
   if(!l.length)l=RESP.slice();
@@ -15028,9 +15058,11 @@ async function tnAposEtapaTeste(id){
 
 async function tnAbrirAgendamento(lead){
   TN.lead=lead;TN.sel=null;TN.modSel='';TN.fmod='';TN.dia='';TN.mes='';TN.ja=null;
-  uiModal('Agendar teste de n\u00edvel',(lead.nome||'')+(lead.responsavel?' \u00b7 '+lead.responsavel:''),
+  TN.ap='';TN.livre=false;TN.lv={data:'',hora:'',dur:40,mod:'presencial'};
+  uiModal('Agendar teste de n\u00edvel',(lead.nome||'')+(lead.id?'':' \u00b7 lead novo')+(lead.responsavel?' \u00b7 '+lead.responsavel:''),
     '<div class="tnvazio">Carregando hor\u00e1rios dispon\u00edveis...</div>','');
-  try{
+  await tnCarregaCfg();
+  if(lead.id)try{
     /* lead que ja tem teste marcado nao ganha um segundo por engano */
     var ja=await api('/crm_tn_agendamentos?select=*&lead_id=eq.'+lead.id+'&status=neq.cancelado&order=data.asc&limit=1');
     TN.ja=(ja&&ja[0])||null;
@@ -15090,7 +15122,7 @@ async function tnCancelarAg(a){
 
 async function tnCarregaSlots(){
   var hoje=hojeISO();
-  TN.slots=(await tnRPC('crm_tn_disponibilidade',{p_de:hoje,p_ate:addDias(hoje,TN.dias),p_modalidade:TN.fmod||null}))||[];
+  TN.slots=(await tnRPC('crm_tn_disponibilidade',{p_de:hoje,p_ate:addDias(hoje,TN.dias),p_modalidade:TN.fmod||null,p_aplicador:TN.ap||null}))||[];
   TN.porDia={};
   TN.slots.forEach(function(sl){(TN.porDia[sl.data]=TN.porDia[sl.data]||[]).push(sl);});
   var dias=Object.keys(TN.porDia).sort();
@@ -15112,9 +15144,39 @@ function tnTemNoMes(ym){
   return Object.keys(TN.porDia||{}).some(function(d){return d.slice(0,7)===ym;});
 }
 
+function tnLeLivre(){
+  if($('tn_ldata'))TN.lv.data=$('tn_ldata').value||'';
+  if($('tn_lhora'))TN.lv.hora=$('tn_lhora').value||'';
+  if($('tn_ldur'))TN.lv.dur=+$('tn_ldur').value||40;
+  if($('tn_lmod'))TN.lv.mod=$('tn_lmod').value||'presencial';
+  if($('tn_email'))TN.lv.email=$('tn_email').value;
+  if($('tn_obs'))TN.lv.obs=$('tn_obs').value;
+}
 function tnDesenhaAgendar(){
   var lead=TN.lead||{};
-  var h='<div class="tnbar">'+
+  var aps=tnAplicadores();
+  if(TN.ap&&!TN.slots.length)TN.livre=true;
+  if(!TN.ap)TN.livre=false;
+  var h='<div class="tnday" style="margin-top:0">Quem aplica</div><div class="tnbar">'+
+    '<button class="tnchip'+(!TN.ap?' on':'')+'" data-ap="">Qualquer um da grade</button>'+
+    aps.map(function(n){return '<button class="tnchip'+(TN.ap===n?' on':'')+'" data-ap="'+esc(n)+'">'+esc(n)+'</button>';}).join('')+
+    '</div>';
+  if(TN.ap){
+    h+='<div class="tnbar">'+
+      '<button class="tnchip'+(!TN.livre?' on':'')+'" data-livre="0"'+(TN.slots.length?'':' disabled')+'>Hor\u00e1rios da grade</button>'+
+      '<button class="tnchip'+(TN.livre?' on':'')+'" data-livre="1">Outro hor\u00e1rio</button></div>';
+  }
+  if(TN.livre){
+    if(!TN.slots.length)h+='<div class="rnote">'+esc(TN.ap)+' n\u00e3o tem hor\u00e1rio publicado na grade. Informe data e hora combinadas.</div>';
+    h+='<div class="agform">'+
+      '<div><label>Data</label><input id="tn_ldata" type="date" min="'+hojeISO()+'" value="'+esc(TN.lv.data||'')+'"></div>'+
+      '<div><label>Hora</label><input id="tn_lhora" type="time" value="'+esc(TN.lv.hora||'')+'"></div>'+
+      '<div><label>Dura\u00e7\u00e3o (min)</label><input id="tn_ldur" type="number" min="10" max="240" step="5" value="'+(TN.lv.dur||40)+'"></div>'+
+      '<div><label>Modalidade</label><select id="tn_lmod">'+
+        ['presencial','online'].map(function(m){return '<option value="'+m+'"'+(TN.lv.mod===m?' selected':'')+'>'+tnMod(m)+'</option>';}).join('')+
+      '</select></div></div>';
+  }else{
+  h+='<div class="tnbar">'+
     ['','presencial','online'].map(function(m){
       return '<button class="tnchip'+(TN.fmod===m?' on':'')+'" data-mod="'+m+'">'+(m===''?'Todas':tnMod(m))+'</button>';
     }).join('')+
@@ -15122,6 +15184,7 @@ function tnDesenhaAgendar(){
 
   if(!TN.slots.length){
     h+='<div class="tnvazio">Nenhum hor\u00e1rio publicado para esse filtro. '+
+       (aps.length?'Escolha quem aplica para marcar em outro hor\u00e1rio. ':'')+
        (podeEditar('testes')?'Publique a grade em Testes de n\u00edvel.':'Peça \u00e0 coordena\u00e7\u00e3o para publicar a disponibilidade.')+
        '</div>';
   }else{
@@ -15134,11 +15197,13 @@ function tnDesenhaAgendar(){
          return '<button class="tnchip'+(TN.modSel===m?' on':'')+'" data-modsel="'+m+'">'+tnMod(m)+'</button>';
        }).join('')+'</div>';
   }
+  }
+  var emv=TN.lv.email!=null?TN.lv.email:(lead.email||'');
   h+='<div class="agform" style="margin-top:14px">'+
      '<div class="full"><label>E-mail do aluno ou respons\u00e1vel</label>'+
-     '<input id="tn_email" type="email" placeholder="para receber o convite e o link do Meet" value="'+esc(lead.email||'')+'"></div>'+
+     '<input id="tn_email" type="email" placeholder="para receber o convite e o link do Meet" value="'+esc(emv)+'"></div>'+
      '<div class="full"><label>Observa\u00e7\u00e3o para o pedag\u00f3gico (opcional)</label>'+
-     '<textarea id="tn_obs" class="ataarea sm" placeholder="O que quem vai aplicar precisa saber antes do teste"></textarea></div>'+
+     '<textarea id="tn_obs" class="ataarea sm" placeholder="O que quem vai aplicar precisa saber antes do teste">'+esc(TN.lv.obs||'')+'</textarea></div>'+
      '</div>';
 
   $('gmbody').innerHTML=h;
@@ -15146,8 +15211,20 @@ function tnDesenhaAgendar(){
   $('gmfoot').innerHTML='<button class="btn primary" id="tn_ok">Agendar teste</button>'+
                        '<button class="btn" id="tn_cancel">Agora n\u00e3o</button>';
 
+  $('gmbody').querySelectorAll('.tnchip[data-ap]').forEach(function(b){
+    b.onclick=async function(){
+      tnLeLivre();
+      TN.ap=b.dataset.ap;TN.sel=null;TN.modSel='';TN.livre=false;
+      try{await tnCarregaSlots();}catch(e){TN.slots=[];}
+      tnDesenhaAgendar();
+    };
+  });
+  $('gmbody').querySelectorAll('.tnchip[data-livre]').forEach(function(b){
+    b.onclick=function(){tnLeLivre();TN.livre=b.dataset.livre==='1';TN.sel=null;tnDesenhaAgendar();};
+  });
   $('gmbody').querySelectorAll('.tnchip[data-mod]').forEach(function(b){
     b.onclick=async function(){
+      tnLeLivre();
       TN.fmod=b.dataset.mod;TN.sel=null;TN.modSel='';
       try{await tnCarregaSlots();}catch(e){}
       tnDesenhaAgendar();
@@ -15212,32 +15289,53 @@ function tnHorasDoDia(){
 function tnDow(iso){var p=String(iso).split('-');return new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay();}
 
 async function tnConfirmar(){
-  if(!TN.sel){toast('Escolha um hor\u00e1rio dispon\u00edvel.');return;}
   var btn=$('tn_ok');
   if(btn.disabled)return;
-  var sl=TN.sel,lead=TN.lead;
-  var mod=tnModEf();
+  tnLeLivre();
+  var lead=TN.lead,sl,mod,args;
   var email=($('tn_email').value||'').trim();
   var obs=($('tn_obs').value||'').trim();
-  if(!mod){toast('Informe se o teste vai ser presencial ou online.');return;}
+  if(TN.livre){
+    var lv=TN.lv;
+    if(!TN.ap){toast('Escolha quem vai aplicar o teste.');return;}
+    if(!lv.data||!lv.hora){toast('Informe a data e a hora do teste.');return;}
+    mod=lv.mod;
+    sl={data:lv.data,hora_inicio:lv.hora,aplicador:TN.ap};
+    args={p_data:lv.data,p_hora_inicio:lv.hora,p_aplicador:TN.ap,p_modalidade:mod,
+          p_origem_tipo:'manual',p_duracao_min:lv.dur||40};
+  }else{
+    if(!TN.sel){toast('Escolha um hor\u00e1rio dispon\u00edvel.');return;}
+    sl=TN.sel;mod=tnModEf();
+    if(!mod){toast('Informe se o teste vai ser presencial ou online.');return;}
+    args={p_data:sl.data,p_hora_inicio:sl.hora_inicio,p_aplicador:sl.aplicador,p_modalidade:mod};
+  }
   if(mod==='online'&&!email){
     toast('Teste online precisa do e-mail: \u00e9 por ele que o link do Meet chega.');
     $('tn_email').focus();return;
   }
   btn.disabled=true;
+  /* lead novo: a ficha so nasce quando o teste vai mesmo ser marcado */
+  if(!lead.id){
+    try{lead=await tnCriaLead(lead,email);TN.lead=lead;}
+    catch(e){toast('N\u00e3o foi poss\u00edvel criar o lead: '+tnErro(e));btn.disabled=false;return;}
+  }
+  args.p_lead_id=lead.id;args.p_email=email||null;args.p_observacoes=obs||null;args.p_criado_por=currentUser;
   var ag=null;
   try{
-    var r=await tnRPC('crm_tn_agendar',{p_lead_id:lead.id,p_data:sl.data,p_hora_inicio:sl.hora_inicio,
-      p_aplicador:sl.aplicador,p_modalidade:mod,p_email:email||null,
-      p_observacoes:obs||null,p_criado_por:currentUser});
+    var r=await tnRPC('crm_tn_agendar',args);
     ag=Array.isArray(r)?r[0]:r;
   }catch(e){
     toast(tnErro(e));
     btn.disabled=false;
-    try{await tnCarregaSlots();}catch(_){}
-    TN.sel=null;TN.modSel='';tnDesenhaAgendar();
+    if(!TN.livre){
+      try{await tnCarregaSlots();}catch(_){}
+      TN.sel=null;TN.modSel='';
+    }
+    tnDesenhaAgendar();
     return;
   }
+  sl.aplicador=ag&&ag.aplicador||sl.aplicador;
+  var moveu=await tnMoverParaTeste(lead);
   var L=(DATA.leads||[]).find(function(x){return x.id===lead.id;});
   if(L){
     L.proximo_atendimento=sl.data;L.proximo_atendimento_hora=sl.hora_inicio;L.proximo_canal='teste_nivel';
@@ -15246,9 +15344,114 @@ async function tnConfirmar(){
   if(TNATIVOS)TNATIVOS[lead.id]=ag;
   tnSyncBotaoFicha();
   uiModalClose();
-  render();loadAlerts();
-  toast('Teste marcado para '+brDate(sl.data)+' \u00e0s '+tnHM(sl.hora_inicio)+' com '+sl.aplicador+'.');
+  if(tab==='testes')openTestes();else if(CFG[tab])render();
+  loadAlerts();
+  toast('Teste marcado para '+brDate(sl.data)+' \u00e0s '+tnHM(sl.hora_inicio)+' com '+sl.aplicador+'.'+
+        (moveu?' Lead movido para Experimental / Teste.':''));
   tnEspelharAgenda(ag);
+}
+
+/* Marcar teste leva o lead para a coluna de teste. Quem ja esta em teste,
+   negociacao ou matricula fica onde esta: nao se volta etapa por causa do teste. */
+var TN_ETAPA_FICA=['experimental','negociacao','fechado'];
+async function tnMoverParaTeste(lead){
+  var L=(DATA.leads||[]).find(function(x){return x.id===lead.id;})||null;
+  var etapa=(L&&L.etapa)||lead.etapa||'';
+  if(!etapa||TN_ETAPA_FICA.indexOf(etapa)>-1)return false;
+  try{
+    var r=await api('/crm_leads?id=eq.'+lead.id,{method:'PATCH',
+      body:JSON.stringify({etapa:'experimental',data_fechamento:null,updated_at:new Date().toISOString()})});
+    if(L&&r&&r[0])Object.keys(r[0]).forEach(function(k){L[k]=r[0][k];});
+    lead.etapa='experimental';
+    logEtapa(lead.id,'experimental');
+    return true;
+  }catch(e){
+    toast('Teste marcado, mas o lead n\u00e3o mudou de coluna. Mova para Experimental / Teste.');
+    return false;
+  }
+}
+async function tnCriaLead(n,email){
+  var body={nome:n.nome,whatsapp:n.whatsapp,etapa:'experimental',
+    origem:n.origem||null,curso:n.curso||null,responsavel:n.responsavel||currentUser};
+  if(email)body.email=email;
+  var r=await api('/crm_leads',{method:'POST',body:JSON.stringify(body)});
+  var l=r&&r[0];
+  if(!l||!l.id)throw new Error('O banco n\u00e3o devolveu a ficha.');
+  logEtapa(l.id,'experimental');
+  if(DATA.leads)DATA.leads.push(l);
+  return l;
+}
+
+/* ---------------- Novo teste (tela Testes de nivel): qualquer pessoa marca.
+   Primeiro confere pelo WhatsApp se o lead ja existe na unidade (wa_chave): se
+   existir, o teste fica naquela ficha; se nao, a ficha nasce junto com o teste. */
+var TNNOVO={lead:null,num:''};
+function tnNovoTeste(){
+  TNNOVO={lead:null,num:''};
+  var cursos=CFG.leads.prios.map(function(p){return p[0];});
+  var origens=CFG.leads.tipos.map(function(t){return t[0];});
+  var resp=(RESP||[]).slice();
+  var body='<div class="agform">'+
+    '<div class="full"><label>WhatsApp *</label><input id="tnn_wa" inputmode="tel" placeholder="(21) 99999-9999" maxlength="20"></div>'+
+    '<div class="full rnote" id="tnn_aviso">Comece pelo WhatsApp: o sistema confere se o lead j\u00e1 existe.</div>'+
+    '<div class="full tnn_novo"><label>Nome *</label><input id="tnn_nome" maxlength="120" placeholder="Nome do aluno ou respons\u00e1vel"></div>'+
+    '<div class="tnn_novo"><label>Curso</label><select id="tnn_curso"><option value="">\u2014</option>'+
+      cursos.map(function(c){return '<option>'+esc(c)+'</option>';}).join('')+'</select></div>'+
+    '<div class="tnn_novo"><label>Origem</label><select id="tnn_origem"><option value="">\u2014</option>'+
+      origens.map(function(c){return '<option>'+esc(c)+'</option>';}).join('')+'</select></div>'+
+    '<div class="full tnn_novo"><label>Consultor respons\u00e1vel</label><select id="tnn_resp">'+
+      resp.map(function(n){return '<option'+(n===currentUser?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'</select></div>'+
+    '</div>';
+  uiModal('Novo teste de n\u00edvel','Quem vai fazer o teste',body,
+    '<button class="btn primary" id="tnn_ok">Continuar</button><button class="btn" id="tnn_cancel">Cancelar</button>');
+  $('tnn_cancel').onclick=uiModalClose;
+  $('tnn_wa').onblur=function(){tnNovoChecar();};
+  $('tnn_ok').onclick=tnNovoContinuar;
+  uiFoco('tnn_wa');
+}
+async function tnNovoChecar(){
+  var el=$('tnn_wa');if(!el)return null;
+  var num=(el.value||'').trim();
+  var d=num.replace(/\D/g,'');
+  if(num===TNNOVO.num)return TNNOVO.lead;
+  TNNOVO.num=num;TNNOVO.lead=null;
+  var aviso=$('tnn_aviso');
+  document.querySelectorAll('.tnn_novo').forEach(function(x){x.style.display='';});
+  if(d.length<10){if(aviso)aviso.textContent='Informe o WhatsApp com DDD.';return null;}
+  try{
+    var ch=await api('/rpc/crm_wa_chave',{method:'POST',body:JSON.stringify({p_num:num})});
+    if(ch){
+      var ex=await api('/crm_leads?wa_chave=eq.'+encodeURIComponent(ch)+'&select=*&order=created_at.desc&limit=1');
+      TNNOVO.lead=(ex&&ex[0])||null;
+    }
+  }catch(e){if(aviso)aviso.textContent='N\u00e3o consegui conferir agora: '+tnErro(e);return null;}
+  if(!$('tnn_aviso'))return TNNOVO.lead;
+  var L=TNNOVO.lead;
+  if(L){
+    var st=CFG.leads.stages.find(function(x){return x.id===L.etapa;});
+    var fica=TN_ETAPA_FICA.indexOf(L.etapa)>-1;
+    $('tnn_aviso').innerHTML='<b>Lead j\u00e1 existe:</b> '+esc(L.nome||'')+' \u00b7 '+esc(st?st.n:(L.etapa||''))+
+      (L.responsavel?' \u00b7 '+esc(L.responsavel):'')+'<br>'+
+      (fica?'O teste fica nesta ficha.':'O teste fica nesta ficha e ela vai para Experimental / Teste.');
+    document.querySelectorAll('.tnn_novo').forEach(function(x){x.style.display='none';});
+  }else{
+    $('tnn_aviso').textContent='Lead novo nesta unidade: a ficha nasce em Experimental / Teste quando o teste for marcado.';
+  }
+  return L;
+}
+async function tnNovoContinuar(){
+  var b=$('tnn_ok');if(b.disabled)return;
+  b.disabled=true;
+  var L=await tnNovoChecar();
+  b.disabled=false;
+  var num=($('tnn_wa').value||'').trim();
+  if(num.replace(/\D/g,'').length<10){toast('Informe o WhatsApp com DDD.');$('tnn_wa').focus();return;}
+  if(L){tnAbrirAgendamento(L);return;}
+  var nome=($('tnn_nome').value||'').trim();
+  if(!nome){toast('Informe o nome.');$('tnn_nome').focus();return;}
+  tnAbrirAgendamento({id:null,nome:nome,whatsapp:waFmtNum(num),
+    curso:$('tnn_curso').value||null,origem:$('tnn_origem').value||null,
+    responsavel:$('tnn_resp').value||currentUser,email:''});
 }
 
 /* espelho no calendario: e' isso que avisa Izabelle e Marianna, porque a fila de
@@ -15256,6 +15459,7 @@ async function tnConfirmar(){
 async function tnEspelharAgenda(ag){
   if(!ag)return;
   try{
+    await tnCarregaCfg();
     var cat=await tnCats();
     var desc='Teste de n\u00edvel ('+tnMod(ag.modalidade)+')'+
       '\nAluno: '+(ag.nome_aluno||'')+
@@ -15269,7 +15473,14 @@ async function tnEspelharAgenda(ag){
       participantes:tnAvisados(ag.aplicador),lembrete_min:60,
       /* quem aplica entra como convidado em TODO teste, presencial ou online:
          o convite tem que cair na agenda pessoal dela, nao so no calendario da unidade */
-      convidados:[ag.email,tnEmailAgenda(ag.aplicador)].filter(function(x){return x&&x.indexOf('@')>0;}),
+      /* tn_convidados da unidade (ex.: Pedro) recebe todo teste, para acompanhar */
+      convidados:[ag.email,tnEmailAgenda(ag.aplicador)].concat((TNCFG&&TNCFG.conv)||[])
+        .map(function(x){return String(x||'').trim();})
+        .filter(function(x,i,a){
+          if(!x||x.indexOf('@')<1)return false;
+          var k=x.toLowerCase();
+          return a.findIndex(function(y){return String(y||'').trim().toLowerCase()===k;})===i;
+        }),
       meet:(ag.modalidade==='online'),
       /* teste de nivel tem calendario proprio, para o pedagogico nao receber
          notificacao de toda acao comercial de rua */
@@ -15302,6 +15513,7 @@ async function openTestes(){
       api('/crm_tn_avulsos?select=*&data=gte.'+addDias(hoje,-7)+'&order=data.asc,hora_inicio.asc')
     ]);
     TN.agend=r[0]||[];TN.grade=r[1]||[];TN.avulsos=r[2]||[];
+    await tnCarregaCfg(true);
   }catch(e){
     $('board').innerHTML='<div class="loading">N\u00e3o foi poss\u00edvel carregar: '+esc(tnErro(e))+'</div>';return;
   }
@@ -15312,10 +15524,10 @@ function renderTestes(){
   var h='<div class="pane"><div class="tnbar">'+
     [['agenda','Agendados'],['grade','Grade semanal'],['avulsos','Avulsos e bloqueios']].map(function(v){
       return '<button class="tnchip'+(TN.vista===v[0]?' on':'')+'" data-v="'+v[0]+'">'+v[1]+'</button>';
-    }).join('')+'</div>';
+    }).join('')+'<span style="flex:1"></span><button class="btn primary" id="tnNovo">+ Novo teste</button></div>';
 
   if(TN.vista==='agenda')h+=tnViewAgenda();
-  else if(TN.vista==='grade')h+=tnViewGrade(adm)+tnViewConvites(adm);
+  else if(TN.vista==='grade')h+=tnViewGrade(adm)+tnViewEquipe(adm)+tnViewConvites(adm);
   else h+=tnViewAvulsos(adm);
 
   h+='</div>';
@@ -15324,6 +15536,8 @@ function renderTestes(){
   $('board').querySelectorAll('.tnchip[data-v]').forEach(function(b){
     b.onclick=function(){TN.vista=b.dataset.v;renderTestes();};
   });
+  var nv=$('tnNovo');if(nv)nv.onclick=tnNovoTeste;
+  var eq=$('tnEquipeEd');if(eq)eq.onclick=tnFormEquipe;
   var add=$('tnAddGrade');if(add)add.onclick=function(){tnFormGrade(null);};
   var addA=$('tnAddAvulso');if(addA)addA.onclick=function(){tnFormAvulso(null);};
   var salvaEm=$('tnSalvaEmails');
@@ -15400,6 +15614,65 @@ function tnGrupos(){
   ordem.forEach(function(k){mapa[k].dias.sort(function(a,b){return a.dia_semana-b.dia_semana;});});
   return ordem.map(function(k){return mapa[k];});
 }
+/* Quem pode aplicar e quem recebe convite de todo teste (crm_configs da unidade). */
+function tnViewEquipe(adm){
+  var aps=tnAplicadores();
+  var conv=(TNCFG&&TNCFG.conv)||[];
+  var cfgOk=!!(TNCFG&&TNCFG.apl&&TNCFG.apl.length);
+  return '<div class="rcard" style="margin-top:12px"><div class="paneh"><h3>Quem aplica e quem acompanha</h3>'+
+    (adm?'<button class="btn" id="tnEquipeEd">Editar</button>':'')+'</div>'+
+    '<div class="rnote">Quem aplica aparece para escolha ao marcar o teste'+
+      (cfgOk?'':' (sem lista definida, vale pedag\u00f3gico e coordena\u00e7\u00e3o)')+
+      '. Quem acompanha recebe o convite de todo teste da unidade.</div>'+
+    '<div class="tnlin"><div><div class="t">Aplicam</div><div class="s">'+esc(aps.join(', ')||'ningu\u00e9m')+'</div></div></div>'+
+    '<div class="tnlin"><div><div class="t">Acompanham</div><div class="s">'+esc(conv.join(', ')||'ningu\u00e9m')+'</div></div></div>'+
+    '</div>';
+}
+function tnFormEquipe(){
+  var ativos=(USERS||[]).filter(function(u){return u.ativo!==false;});
+  var body='<div class="agform">'+
+    '<div class="full"><label>Quem aplica</label>'+
+      uiPickHTML('tne_ap',{itens:ativos.map(function(u){return u.nome;}),sel:tnAplicadores(),
+        ph:'Digite o nome e tecle Enter',vazio:'Ningu\u00e9m: vale pedag\u00f3gico e coordena\u00e7\u00e3o.',
+        dica:'Quem n\u00e3o tem e-mail de login cadastrado n\u00e3o entra.'})+'</div>'+
+    '<div class="full"><label>Recebem convite de todo teste</label>'+
+      '<textarea id="tne_conv" class="ataarea sm" placeholder="um e-mail por linha">'+esc(((TNCFG&&TNCFG.conv)||[]).join('\n'))+'</textarea></div>'+
+    '</div>';
+  uiModal('Quem aplica e quem acompanha','Vale s\u00f3 para '+(UN().nome||'esta unidade'),body,
+    '<button class="btn primary" id="tne_ok">Salvar</button><button class="btn" id="tne_cancel">Cancelar</button>');
+  uiPickBind('tne_ap');
+  $('tne_cancel').onclick=uiModalClose;
+  $('tne_ok').onclick=async function(){
+    var b=$('tne_ok');if(b.disabled)return;
+    var nomes=uiPickVal('tne_ap');
+    var emails=[],sem=[];
+    nomes.forEach(function(n){
+      var u=ativos.find(function(x){return x.nome===n;});
+      var e=u&&String(u.email||'').trim().toLowerCase();
+      if(e&&e.indexOf('@')>0){if(emails.indexOf(e)<0)emails.push(e);}else sem.push(n);
+    });
+    if(sem.length){toast('Sem e-mail de login: '+sem.join(', ')+'.');return;}
+    var conv=String($('tne_conv').value||'').split(/[\s,;]+/).map(function(x){return x.trim().toLowerCase();}).filter(Boolean);
+    var ruim=conv.find(function(x){return x.indexOf('@')<1;});
+    if(ruim){toast('E-mail inv\u00e1lido: '+ruim);return;}
+    conv=conv.filter(function(x,i){return conv.indexOf(x)===i;});
+    b.disabled=true;
+    try{
+      var agora=new Date().toISOString();
+      await api('/crm_configs',{method:'POST',
+        headers:{'Prefer':'return=representation,resolution=merge-duplicates'},
+        body:JSON.stringify([
+          {chave:'tn_aplicadores',valor:JSON.stringify(emails),atualizado_em:agora,atualizado_por:meuId(),
+           descricao:'Teste de nivel: e-mails de login de quem pode aplicar (JSON array). Vazio = pedagogico e coordenacao.'},
+          {chave:'tn_convidados',valor:JSON.stringify(conv),atualizado_em:agora,atualizado_por:meuId(),
+           descricao:'Teste de nivel: e-mails convidados em TODO teste da unidade, para acompanhar (JSON array).'}])});
+    }catch(e){toast(tnErro(e));b.disabled=false;return;}
+    await tnCarregaCfg(true);
+    uiModalClose();renderTestes();
+    toast('Equipe do teste de n\u00edvel atualizada.');
+  };
+}
+
 /* Convite do Google vai para o e-mail que a pessoa usa na agenda, que nem sempre
    e' o e-mail de login. Sem esta tela o campo so existiria no banco e envelheceria. */
 function tnViewConvites(adm){
@@ -15465,6 +15738,7 @@ function tnFormGrade(gr){
   var sel={};
   if(gr)gr.dias.forEach(function(d){sel[d.dia_semana]=d.id;});
   var aps=tnAplicadores();
+  if(g.aplicador&&aps.indexOf(g.aplicador)<0)aps.unshift(g.aplicador);
   var body='<div class="agform">'+
     '<div class="full"><label>Dias da semana</label><div class="tnbar" id="tg_dias">'+
       TNDOWS.map(function(d,i){
@@ -15548,6 +15822,7 @@ function tnFormGrade(gr){
 function tnFormAvulso(a){
   a=a||{};
   var aps=tnAplicadores();
+  if(a.aplicador&&aps.indexOf(a.aplicador)<0)aps.unshift(a.aplicador);
   var body='<div class="agform">'+
     '<div><label>Tipo</label><select id="ta_tipo">'+
       '<option value="vaga"'+(a.tipo==='bloqueio'?'':' selected')+'>Vaga extra</option>'+

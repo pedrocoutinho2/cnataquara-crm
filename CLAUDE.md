@@ -549,6 +549,22 @@ em formação todas as turmas têm a mesma situação e datas, e no card isso s�
 `Rema X/Y` (reservas no Box / alunos da turma de referência em 26.2), `+N novas`, `Turma nova`.
 Carga 27.1 de Taquara: `sql/20261126160000_turmas_2027_1_box_taquara.sql` (só DML).
 
+## Teste de nível: novo teste e quem aplica (01/12/2026)
+
+Tela Testes de nível tem **"+ Novo teste"** para qualquer pessoa com acesso à tela (`tnNovoTeste`).
+Começa pelo WhatsApp: `crm_wa_chave` + `/crm_leads?wa_chave=` na unidade. Lead existente → o teste fica na
+ficha dele; lead novo → a ficha nasce em `experimental` só quando o teste é marcado (`tnCriaLead`).
+Marcar teste por qualquer caminho move o lead para `experimental` (`tnMoverParaTeste`), exceto quem já está em
+`experimental`, `negociacao` ou `fechado`. Arrastar para a coluna continua abrindo o mesmo modal.
+
+No modal: **Quem aplica** (chips) vem de `crm_configs.tn_aplicadores` da unidade (JSON de e-mails de login,
+casamento por e-mail; vazio = pedagógico e coordenação). "Qualquer um da grade" = comportamento antigo.
+Pessoa escolhida mostra os horários dela na grade ou **Outro horário** (data, hora, duração, modalidade), que
+chama `crm_tn_agendar` com `p_origem_tipo:'manual'`: sem validar slot, só futuro e choque com teste da mesma
+pessoa (`20261201135609_tn_agendar_horario_livre`). `crm_configs.tn_convidados` entra como convidado em todo
+teste da unidade. Edição pela gestão em Grade semanal > "Quem aplica e quem acompanha". Teste:
+`qa/novo-teste-nivel.test.mjs`.
+
 ## Integração CRM → CNA Box (05/11/2026)
 
 Cada contato registrado no B2C (fora notas) entra em `crm_box_fila` pelo trigger
