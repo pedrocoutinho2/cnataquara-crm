@@ -10815,7 +10815,7 @@ function parcFiltrada(ignora){
     else if(f.div&&p.divulgacao!==f.div)return false;
     if(f.resp==='_sem'){if(p.responsavel_id)return false;}
     else if(f.resp&&p.responsavel_id!==f.resp)return false;
-    if(q&&demNorm([p.nome,p.contato_nome,p.contato_funcao,p.endereco,p.obs,p.telefone,p.email].join(' ')).indexOf(q)<0)return false;
+    if(q&&demNorm([p.nome,p.contato_nome,p.contato_funcao,p.endereco,rtTxt(p.obs||''),p.telefone,p.email].join(' ')).indexOf(q)<0)return false;
     return true;
   });
 }
@@ -10847,7 +10847,7 @@ function renderParceiros(){
       var sub=[cont,p.endereco].filter(Boolean).join(' · ');
       h+='<div class="demrow'+(p.status==='inativo'?' done':'')+'" data-pc="'+p.id+'">'+
         '<div class="demn"><b>'+esc(p.nome)+'</b><span class="agr">'+esc(sub||'sem contato')+'</span>'+
-          (p.obs?'<span class="agr" style="display:block">'+esc(p.obs)+'</span>':'')+'</div>'+
+          (p.obs&&rtTxt(p.obs)?'<span class="agr" style="display:block;white-space:pre-line">'+esc(rtTxt(p.obs))+'</span>':'')+'</div>'+
         (p.telefone?(wl?'<a class="agr" href="'+esc(wl)+'" target="_blank" rel="noopener" data-pcw="1" style="white-space:nowrap">'+esc(p.telefone)+'</a>'
                        :'<span class="agr" style="white-space:nowrap">'+esc(p.telefone)+'</span>'):'')+
         '<span class="actipo">'+esc(parcLab(PARCTIPOS,p.tipo))+'</span>'+
@@ -14794,6 +14794,7 @@ var RTSKIP={watxt:1,wantxt:1,wanted:1,c_txt:1,c_tpl:1,imp_txt:1,rev_dec:1,rev_pe
 var RTOK={B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,UL:1,OL:1,LI:1,BR:1,P:1,DIV:1,SPAN:1,A:1};
 var RTFORA={SCRIPT:1,STYLE:1,IFRAME:1,OBJECT:1,EMBED:1,LINK:1,META:1,FORM:1,INPUT:1,SVG:1};
 
+function rtFormatado(v){return /<(b|strong|i|em|u|s|strike|ul|ol|li|a)\b/i.test(String(v||''));}
 function rtEhHtml(v){return /<(b|strong|i|em|u|s|ul|ol|li|br|p|div|span|a)\b/i.test(String(v||''));}
 
 /* higienizacao por arvore: so a lista branca sobrevive, e o unico atributo que
@@ -14836,6 +14837,11 @@ function rtTxt(v){
   var d=document.implementation.createHTMLDocument('');
   d.body.innerHTML=rtSan(v);
   d.body.querySelectorAll('li').forEach(function(li){li.insertBefore(d.createTextNode('\u2022 '),li.firstChild);});
+  /* bloco depois de texto solto ("12h<div>Tarde") precisa abrir linha */
+  d.body.querySelectorAll('p,div,ul,ol').forEach(function(el){
+    var a=el.previousSibling;
+    if(a&&(a.nodeType===3||(a.nodeType===1&&!/^(P|DIV|UL|OL|LI|BR)$/.test(a.tagName))))el.parentNode.insertBefore(d.createTextNode('\n'),el);
+  });
   d.body.querySelectorAll('br,p,div,li').forEach(function(el){el.appendChild(d.createTextNode('\n'));});
   return (d.body.textContent||'').replace(/\n{3,}/g,'\n\n').trim();
 }
@@ -14880,8 +14886,10 @@ function rtUp(ta){
 
   function grava(){
     var h=rtSan(ed.innerHTML);
-    /* sem formatacao nenhuma, guarda texto puro: nao suja o dado a toa */
-    ta.value=rtEhHtml(h)?h:(ed.textContent||'').trim();
+    /* sem formatacao nenhuma, guarda texto puro: nao suja o dado a toa.
+       <div>/<br>/<p> que o contentEditable cria em cada Enter sao so quebra de
+       linha, viram \n. Editor vazio (o Chrome deixa um <br>) grava vazio. */
+    ta.value=rtFormatado(h)?h:rtTxt(h);
     ta.dispatchEvent(new Event('input',{bubbles:true}));
   }
   if(!ro){
