@@ -1111,6 +1111,33 @@ body.waFull .stats{display:none}
 .warespbtn:hover{background:var(--warnBg)}
 .waresppop{display:none;position:absolute;bottom:50px;left:0;width:min(440px,80vw);max-height:380px;background:var(--white);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-2);z-index:20;flex-direction:column;overflow:hidden}
 .waresppop.open{display:flex}
+/* emoji e figurinhas no compositor (30/11/2026) */
+.waemowrap{position:relative;flex:none}
+.waemobtn{color:var(--ink)}
+.waemobtn:hover{background:var(--surface)}
+.waemopop{display:none;position:absolute;bottom:50px;left:0;width:min(360px,86vw);height:340px;background:var(--white);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-2);z-index:20;flex-direction:column;overflow:hidden}
+.waemopop.open{display:flex}
+.waemotabs{display:flex;border-bottom:1px solid var(--line);flex:none}
+.waemotabs button{flex:1;border:0;background:none;padding:9px 6px;font:inherit;font-size:12.5px;font-weight:600;color:var(--gray);cursor:pointer;border-bottom:2px solid transparent}
+.waemotabs button.on{color:var(--blue);border-bottom-color:var(--blue)}
+.waemocats{display:flex;gap:2px;padding:4px 6px;border-bottom:1px solid var(--line);flex:none;overflow-x:auto}
+.waemocats button{border:0;background:none;font-size:17px;padding:3px 5px;border-radius:6px;cursor:pointer;opacity:.55}
+.waemocats button.on{opacity:1;background:var(--surface)}
+.waemogrid{flex:1;overflow-y:auto;padding:6px;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;align-content:start}
+.waemogrid button{border:0;background:none;font-size:22px;line-height:1;padding:5px 0;border-radius:6px;cursor:pointer}
+.waemogrid button:hover{background:var(--surface)}
+.wafiggrid{flex:1;overflow-y:auto;padding:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;align-content:start}
+.wafig{position:relative;aspect-ratio:1;border:1px solid transparent;border-radius:8px;background:var(--surface);cursor:pointer;padding:4px;display:flex;align-items:center;justify-content:center}
+.wafig:hover{border-color:var(--blue)}
+.wafig img{max-width:100%;max-height:100%;object-fit:contain}
+.wafig .st,.wafig .ox{position:absolute;top:1px;border:0;background:rgba(255,255,255,.9);border-radius:50%;width:20px;height:20px;font-size:12px;line-height:20px;padding:0;cursor:pointer;color:var(--gray);display:none}
+.wafig .st{right:1px}.wafig .ox{left:1px}
+.wafig:hover .st,.wafig:hover .ox,.wafig .st.on{display:block}
+.wafig .st.on{color:#E6A700}
+.wafigrod{display:flex;gap:8px;align-items:center;padding:8px;border-top:1px solid var(--line);flex:none;font-size:12px;color:var(--gray)}
+.wafigrod .btn{height:32px;border-radius:16px;font-size:12.5px}
+.wafigvazio{grid-column:1/-1;color:var(--gray);font-size:12.5px;padding:18px 8px;text-align:center}
+.wam img.md.stk{max-width:150px;max-height:150px;background:none;border-radius:0}
 .wrhead{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .wrhead b{flex:1;font-family:var(--display);font-size:13.5px}
 .wrlist{overflow-y:auto}
@@ -5102,7 +5129,7 @@ function waStartPoll(){
     /* não redesenha com um seletor aberto (transferir, agente, número) */
     const ae=document.activeElement;
     if(ae&&ae.tagName==='SELECT'&&$('board').contains(ae))return;
-    if(WA.respAberto||WA.mentAberto||WA.gravando||(typeof GMODAL==='object'&&GMODAL.aberto))return;
+    if(WA.emoAberto||WA.respAberto||WA.mentAberto||WA.gravando||(typeof GMODAL==='object'&&GMODAL.aberto))return;
     waCarregar();
   },10000);
 }
@@ -5387,6 +5414,7 @@ function renderThread(sel){
     h+='<div class="wacomp">'
       +'<div class="warespwrap"><button class="warespbtn" id="warespbtn" title="Mensagens salvas (ou digite / no início)">&#9889;</button><div class="waresppop" id="waresppop"></div></div>'
       +(j.evo?'<button class="warespbtn waclip" id="waclip" title="Enviar foto, vídeo ou documento">&#128206;</button><input type="file" id="wafile" hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt">':'')
+      +'<div class="waemowrap"><button class="warespbtn waemobtn" id="waemobtn" title="Emoji'+(j.evo?' e figurinhas':'')+'">&#128578;</button><div class="waemopop" id="waemopop" data-evo="'+(j.evo?1:0)+'"></div></div>'
       +'<textarea id="watxt" rows="1" placeholder="Mensagem" title="Digite / no início para usar uma mensagem salva, ou /nota para escrever uma nota interna. Enter envia."></textarea>'
       +(j.evo?'<button class="warespbtn wamic'+(WA.gravando?' rec':'')+'" id="wamic" title="Gravar áudio">'+(WA.gravando?'&#9632;':'&#127908;')+'</button>':'')
       +'<button class="btn primary wasendb" id="wasend" aria-label="Enviar"><span class="lb">Enviar</span><span class="ic">&#10148;</span></button></div>';
@@ -5499,6 +5527,7 @@ function waLigar(){
   const clip=$('waclip'),fl=$('wafile');
   if(clip&&fl){clip.onclick=function(){fl.value='';fl.click();};fl.onchange=function(){if(fl.files&&fl.files[0])waArquivo(fl.files[0]);};}
   const mic=$('wamic');if(mic)mic.onclick=waGravar;
+  const emb=$('waemobtn');if(emb){emb.onmousedown=function(e){e.preventDefault();};emb.onclick=function(){if(WA.emoAberto)waEmoFechar();else waEmoAbrir();};}
   const sug=$('wasugbar');
   if(sug)sug.onclick=function(){WA.sel='__fila__';WA.msgs=[];renderConversas();};
   const mb=$('wamentbar');
@@ -5768,6 +5797,138 @@ async function waGravar(){
   toast('Gravando. Toque no botão vermelho para parar.');
 }
 
+/* ---- emoji e figurinhas (30/11/2026) ----
+   Emoji entra no texto, na posição do cursor, e sai com a assinatura normal.
+   Figurinha (só Evolution) sai na hora pelo wa-send { acao:'figurinha' }. Biblioteca única da rede
+   (crm_wa_figurinhas), alimentada pelas figurinhas que chegam e saem; lista vem do wa-media { figurinhas:true }. */
+const WAEMO=[
+  ['&#128578;','Carinhas','😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😮‍💨 🤥 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🥵 🥶 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬'],
+  ['&#128075;','Gestos','👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💪 🫶 👀 🧠'],
+  ['&#10084;&#65039;','Corações','❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 💢 💥 💫 💦 💬 💭 💤'],
+  ['&#127891;','Escola','🎓 📚 📖 📝 ✏️ 🖊️ 📒 📓 📅 📆 ⏰ 🕐 🏫 🎒 🧑‍🏫 👩‍🏫 👨‍🏫 🧑‍🎓 👩‍🎓 👨‍🎓 🗣️ 🌎 🌍 ✈️ 🇧🇷 🇺🇸 🇬🇧 🇪🇸 🇦🇷 🇲🇽 💻 📱 ☎️ 📞 📍 🔗'],
+  ['&#127881;','Festa','🎉 🎊 🎈 🎁 🎂 🏆 🥇 🌟 ⭐ ✨ 🔥 🚀 ☀️ 🌈 🌸 🌻 🍀 ☕ 🍕 🍫 ⚽ 🎵 🎶'],
+  ['&#9989;','Símbolos','✅ ☑️ ✔️ ❌ ❎ ⚠️ ❗ ❓ ‼️ ⁉️ ➡️ ⬅️ ⬆️ ⬇️ 🔝 🆕 🆓 🔔 📌 📎 🔒 🔓 💰 💲 📈 📉 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣']
+];
+WA.emoAberto=false;WA.emoAba='emoji';WA.emoCat=-1;WA.fig=null;WA.figExp=0;WA.figEnviando=false;
+function waEmoRecentes(){try{return JSON.parse(localStorage.getItem('cnaWaEmoRec')||'[]').slice(0,24);}catch(_){return [];}}
+function waEmoGuardar(e){try{const r=waEmoRecentes().filter(function(x){return x!==e;});r.unshift(e);localStorage.setItem('cnaWaEmoRec',JSON.stringify(r.slice(0,24)));}catch(_){}}
+function waEmoAbrir(){
+  const pop=$('waemopop');if(!pop)return;
+  if(WA.respAberto)waRespFechar();
+  const evo=pop.dataset.evo==='1';
+  if(!evo)WA.emoAba='emoji';
+  WA.emoAberto=true;
+  let h='<div class="waemotabs"><button data-emoaba="emoji"'+(WA.emoAba==='emoji'?' class="on"':'')+'>Emoji</button>'
+    +(evo?'<button data-emoaba="fig"'+(WA.emoAba==='fig'?' class="on"':'')+'>Figurinhas</button>':'')+'</div>';
+  if(WA.emoAba==='emoji'){
+    const rec=waEmoRecentes();
+    if(WA.emoCat<0&&!rec.length)WA.emoCat=0;
+    h+='<div class="waemocats">'+(rec.length?'<button data-emocat="-1" title="Recentes"'+(WA.emoCat<0?' class="on"':'')+'>&#128339;</button>':'')
+      +WAEMO.map(function(c,i){return '<button data-emocat="'+i+'" title="'+c[1]+'"'+(WA.emoCat===i?' class="on"':'')+'>'+c[0]+'</button>';}).join('')+'</div>';
+    const lista=WA.emoCat<0?rec:WAEMO[WA.emoCat][2].split(' ');
+    h+='<div class="waemogrid">'+lista.map(function(e){return '<button data-emo="'+esc(e)+'">'+esc(e)+'</button>';}).join('')+'</div>';
+  }else{
+    h+='<div class="wafiggrid" id="wafiggrid"><div class="wafigvazio">Carregando figurinhas...</div></div>'
+      +'<div class="wafigrod"><button class="btn" id="wafignova">+ Imagem como figurinha</button><input type="file" id="wafigfile" hidden accept="image/*"><span style="flex:1"></span><span>Clique para enviar</span></div>';
+  }
+  pop.innerHTML=h;pop.classList.add('open');
+  pop.querySelectorAll('button').forEach(function(b){b.addEventListener('mousedown',function(e){e.preventDefault();});});
+  pop.querySelectorAll('[data-emoaba]').forEach(function(b){b.onclick=function(){WA.emoAba=b.dataset.emoaba;waEmoAbrir();};});
+  pop.querySelectorAll('[data-emocat]').forEach(function(b){b.onclick=function(){WA.emoCat=Number(b.dataset.emocat);waEmoAbrir();};});
+  pop.querySelectorAll('[data-emo]').forEach(function(b){b.onclick=function(){waEmoInserir(b.dataset.emo);};});
+  if(WA.emoAba==='fig'){
+    const nb=$('wafignova'),fl=$('wafigfile');
+    nb.onclick=function(){fl.value='';fl.click();};
+    fl.onchange=function(){if(fl.files&&fl.files[0])waFigNova(fl.files[0]);};
+    waFigCarregar();
+  }
+}
+function waEmoFechar(){WA.emoAberto=false;const p=$('waemopop');if(p){p.classList.remove('open');p.innerHTML='';}}
+function waEmoInserir(e){
+  const t=$('watxt');if(!t)return;
+  const a=t.selectionStart!=null?t.selectionStart:t.value.length,z=t.selectionEnd!=null?t.selectionEnd:a;
+  t.value=t.value.slice(0,a)+e+t.value.slice(z);
+  const p=a+e.length;
+  t.focus();try{t.setSelectionRange(p,p);}catch(_){}
+  t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight)+'px';
+  waEmoGuardar(e);
+}
+async function waFigCarregar(forcar){
+  const g=$('wafiggrid');if(!g)return;
+  if(forcar||!WA.fig||WA.figExp<Date.now()){
+    try{const r=await waFn('wa-media',{figurinhas:true});WA.fig=r.figurinhas||[];WA.figExp=Date.now()+50*60000;}
+    catch(e){g.innerHTML='<div class="wafigvazio">'+esc(waErro(e,'Não foi possível carregar as figurinhas.'))+'</div>';return;}
+  }
+  const g2=$('wafiggrid');if(!g2)return;
+  if(!WA.fig.length){g2.innerHTML='<div class="wafigvazio">Nenhuma figurinha ainda. As que chegarem nas conversas aparecem aqui, ou use "+ Imagem como figurinha".</div>';return;}
+  const gest=waVeTudo();
+  g2.innerHTML=WA.fig.map(function(f){
+    return '<div class="wafig" data-fig="'+esc(f.etag)+'" title="Enviar figurinha"><img src="'+esc(f.url)+'" alt="Figurinha" loading="lazy">'
+      +'<button class="st'+(f.favorita?' on':'')+'" data-figfav="'+esc(f.etag)+'" title="'+(f.favorita?'Tirar dos favoritos':'Favoritar')+'">&#9733;</button>'
+      +(gest?'<button class="ox" data-figox="'+esc(f.etag)+'" title="Tirar da biblioteca da rede">&#10005;</button>':'')+'</div>';
+  }).join('');
+  g2.querySelectorAll('[data-fig]').forEach(function(el){el.onclick=function(ev){if(ev.target.closest('button'))return;waFigEnviar({figurinha:el.dataset.fig});};});
+  g2.querySelectorAll('[data-figfav]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();const f=WA.fig.find(function(x){return x.etag===b.dataset.figfav;});waFigMarcar(b.dataset.figfav,{p_favorita:!(f&&f.favorita)});};});
+  g2.querySelectorAll('[data-figox]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();
+    if(!b.classList.contains('cf')){b.classList.add('cf');b.style.display='block';b.style.color='var(--red)';b.title='Clique de novo para tirar da biblioteca de todas as unidades';return;}
+    waFigMarcar(b.dataset.figox,{p_oculta:true});};});
+}
+async function waFigMarcar(etag,args){
+  try{await waRpc('crm_wa_figurinha_marcar',Object.assign({p_etag:etag},args));toast(args.p_oculta?'Figurinha tirada da biblioteca.':'Pronto.');await waFigCarregar(true);}
+  catch(e){toast(waErro(e,'Não foi possível: '+(e.message||e)));}
+}
+async function waFigEnviar(body){
+  if(WA.figEnviando||!WA.sel)return;
+  WA.figEnviando=true;
+  const g=$('wafiggrid');if(g)g.style.opacity='.5';
+  try{
+    await waFn('wa-send',Object.assign({acao:'figurinha',conversa_id:WA.sel},body));
+    waEmoFechar();toast('Figurinha enviada.');await waCarregar();
+  }catch(e){toast(waErro(e,'Não foi possível enviar a figurinha: '+(e.message||e)));if(g)g.style.opacity='';}
+  finally{WA.figEnviando=false;}
+}
+/* imagem qualquer vira figurinha 512x512 com fundo transparente; GIF vai só o primeiro quadro */
+function waFigConverter(f){
+  return new Promise(function(res,rej){
+    const url=URL.createObjectURL(f),img=new Image();
+    img.onload=function(){
+      const c=document.createElement('canvas');c.width=512;c.height=512;
+      const k=Math.min(512/img.naturalWidth,512/img.naturalHeight),w=img.naturalWidth*k,h=img.naturalHeight*k;
+      c.getContext('2d').drawImage(img,(512-w)/2,(512-h)/2,w,h);
+      URL.revokeObjectURL(url);
+      const tentar=function(q){c.toBlob(function(b){
+        if(!b)return rej(new Error('conversao'));
+        if(b.type==='image/webp'&&b.size>100*1024&&q>0.4)return tentar(q-0.15);
+        res(b);
+      },'image/webp',q);};
+      tentar(0.9);
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('imagem_invalida'));};
+    img.src=url;
+  });
+}
+async function waFigNova(f){
+  if(f.type.indexOf('image/')!==0){toast('Escolha uma imagem.');return;}
+  let blob;
+  try{blob=await waFigConverter(f);}catch(e){toast('Não foi possível ler essa imagem.');return;}
+  if(blob.size>1024*1024){toast('A figurinha ficou acima de 1 MB. Tente uma imagem mais simples.');return;}
+  const prev=URL.createObjectURL(blob);
+  waEmoFechar();
+  uiModal('Enviar figurinha','Ela também entra na biblioteca de figurinhas da rede',
+    '<img src="'+prev+'" style="width:180px;height:180px;object-fit:contain;display:block;margin:0 auto;background:var(--surface);border-radius:8px">',
+    '<button class="btn" id="wafgx">Cancelar</button><button class="btn primary" id="wafgok">Enviar</button>');
+  $('wafgx').onclick=function(){URL.revokeObjectURL(prev);uiModalClose();};
+  $('wafgok').onclick=async function(){
+    const b=$('wafgok');b.disabled=true;b.textContent='Enviando...';
+    try{
+      await waFn('wa-send',{acao:'figurinha',conversa_id:WA.sel,base64:await waLerB64(blob),mime:blob.type==='image/webp'?'image/webp':'image/png'});
+      URL.revokeObjectURL(prev);uiModalClose();WA.figExp=0;toast('Figurinha enviada.');await waCarregar();
+    }catch(e){toast(waErro(e,'Não foi possível enviar: '+(e.message||e)));b.disabled=false;b.textContent='Enviar';}
+  };
+}
+/* fecha o seletor ao clicar fora */
+document.addEventListener('mousedown',function(e){if(WA.emoAberto&&!e.target.closest('.waemowrap'))waEmoFechar();});
+
 async function waStatus(id,st){
   try{
     await waRpc('crm_wa_conversa_status',{p_conversa_id:id,p_status:st});
@@ -6011,6 +6172,7 @@ function waMidiaHTML(m){
 }
 function waMidiaEl(m,c){
   const mime=c.mime||m.midia_mime||'';
+  if(m.tipo==='sticker')return '<img class="md stk" src="'+esc(c.url)+'" alt="Figurinha" loading="lazy">';
   if(mime.indexOf('image/')===0)return '<a href="'+esc(c.url)+'" target="_blank" rel="noopener"><img class="md" src="'+esc(c.url)+'" alt="Imagem" loading="lazy"></a>';
   if(mime.indexOf('audio/')===0)return '<audio class="md" controls preload="metadata" src="'+esc(c.url)+'"></audio>';
   if(mime.indexOf('video/')===0)return '<video class="md" controls preload="metadata" src="'+esc(c.url)+'"></video>';

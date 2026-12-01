@@ -1,4 +1,4 @@
-// wa-send v8 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
+// wa-send v9 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md (W2). Dívida nº 3 fechada aqui:
 //   - exige o token de sessão do CRM (crm_wa_sessao, nível 2 em 'conversas'); a chave anon sozinha não envia
 //   - conversa e conta sempre da unidade da sessão; número avulso usa o número principal da unidade (v5)
@@ -25,6 +25,10 @@
 //   conversa (atendente_id); 'nenhum' sai sem nome. Só ADMIN da unidade (crm_usuario_unidades.admin ou papel admin)
 //   escolhe; para os demais vale 'eu'. `assinar: false` (v7) continua aceito como 'nenhum'.
 //   Edição preserva a assinatura que a mensagem original tinha (qualquer nome), ou a falta dela.
+// v9 (30/11/2026): figurinha. { acao: 'figurinha', conversa_id, figurinha: <etag> } manda uma da biblioteca da rede
+//   (crm_wa_figurinhas, RPC crm_wa_figurinhas_listar); { acao: 'figurinha', conversa_id, base64, mime } manda imagem nova
+//   (webp ou png, até 1 MB; a Evolution converte para webp). Só Evolution. Figurinha não leva assinatura (não tem legenda).
+//   Grava tipo 'sticker' como pendente, guarda cópia no caminho da própria mensagem e soma usos na biblioteca.
 // Transporte por conta: 'cloud' (Meta Cloud API, janela de 24h e template) ou 'evolution' (sessão por QR).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -238,6 +242,56 @@ async function acao(b: J, s: J, conta: J, conversa: J): Promise<Response> {
         // eco chegou antes: a linha do eco recebe o arquivo do bucket e o autor; a pendente sai
         await db.from('crm_wa_mensagens').update({ autor_id: s.usuario_id, midia_path: path }).eq('wa_message_id', id);
         await db.from('crm_wa_mensagens').delete().eq('id', msg.id);
+      }
+      await db.from('crm_wa_conversas').update({ atendente_id: conversa.atendente_id ?? s.usuario_id }).eq('id', conversa.id);
+      return json({ ok: true, mensagem_id: msg.id, wa_message_id: id });
+    } catch (e) {
+      await db.from('crm_wa_mensagens').update({ status: 'falhou', erro_msg: String((e as Error).message).slice(0, 300) }).eq('id', msg.id);
+      return json({ erro: 'falha_no_envio', detalhe: String((e as Error).message), mensagem_id: msg.id }, 502);
+    }
+  }
+  if (tipo === 'figurinha') {
+    let bytes: Uint8Array;
+    let mime = 'image/webp';
+    let etag: string | null = null;
+    if (b.figurinha) {
+      etag = String(b.figurinha);
+      const { data: f } = await db.from('crm_wa_figurinhas').select('etag, midia_path, mime, usos').eq('etag', etag).eq('oculta', false).maybeSingle();
+      if (!f) return json({ erro: 'figurinha_nao_encontrada', detalhe: 'Figurinha não está mais na biblioteca.' }, 404);
+      const { data: arq, error: ed } = await db.storage.from('wa-media').download(f.midia_path);
+      if (ed || !arq) return json({ erro: 'figurinha_sem_arquivo', detalhe: 'Arquivo da figurinha não encontrado.' }, 404);
+      bytes = new Uint8Array(await arq.arrayBuffer());
+      mime = f.mime || 'image/webp';
+    } else {
+      const b64in = String(b.base64 ?? '').replace(/^data:[^,]+,/, '');
+      mime = String(b.mime ?? 'image/webp');
+      if (!b64in) return json({ erro: 'arquivo vazio' }, 400);
+      if (!['image/webp', 'image/png'].includes(mime)) return json({ erro: 'formato_invalido', detalhe: 'Figurinha precisa ser webp ou png.' }, 400);
+      bytes = Uint8Array.from(atob(b64in), (c) => c.charCodeAt(0));
+    }
+    if (bytes.length > 1_048_576) return json({ erro: 'arquivo_grande', detalhe: 'Figurinha acima de 1 MB.' }, 413);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const b64 = btoa(bin);
+    const { data: msg, error } = await db.from('crm_wa_mensagens').insert({
+      conversa_id: conversa.id, direcao: 'saida', tipo: 'sticker', texto: null, midia_mime: mime,
+      status: 'pendente', autor_id: s.usuario_id, wa_timestamp: new Date().toISOString(),
+    }).select('*').single();
+    if (error) throw error;
+    const path = `${conversa.unidade}/${conversa.id}/${msg.id}.${mime === 'image/png' ? 'png' : 'webp'}`;
+    await db.storage.from('wa-media').upload(path, bytes, { contentType: mime, upsert: true });
+    await db.from('crm_wa_mensagens').update({ midia_path: path }).eq('id', msg.id);
+    try {
+      const resp = await evo(conta, '/message/sendSticker', { number: conversa.wa_id, sticker: b64 });
+      const id = resp?.key?.id ?? null;
+      const { error: eu } = await db.from('crm_wa_mensagens').update({ status: 'enviado', wa_message_id: id }).eq('id', msg.id);
+      if (eu?.code === '23505' && id) {
+        await db.from('crm_wa_mensagens').update({ autor_id: s.usuario_id, midia_path: path, midia_mime: mime }).eq('wa_message_id', id);
+        await db.from('crm_wa_mensagens').delete().eq('id', msg.id);
+      }
+      if (etag) {
+        const { data: f2 } = await db.from('crm_wa_figurinhas').select('usos').eq('etag', etag).maybeSingle();
+        await db.from('crm_wa_figurinhas').update({ usos: (f2?.usos ?? 0) + 1, ultimo_uso: new Date().toISOString() }).eq('etag', etag);
       }
       await db.from('crm_wa_conversas').update({ atendente_id: conversa.atendente_id ?? s.usuario_id }).eq('id', conversa.id);
       return json({ ok: true, mensagem_id: msg.id, wa_message_id: id });

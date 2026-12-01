@@ -1,4 +1,4 @@
-// wa-media v2 · entrega mídia de mensagem do WhatsApp por URL assinada (1 h).
+// wa-media v3 · entrega mídia de mensagem do WhatsApp por URL assinada (1 h).
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md (W2). Dívida nº 3 fechada aqui:
 //   - exige o token de sessão do CRM (crm_wa_sessao, nível 1 em 'conversas'); a chave anon sozinha não lê mídia
 //   - mensagem só da unidade da sessão
@@ -7,6 +7,8 @@
 //   meta:<media_id>  → baixa da Cloud API e guarda no bucket
 //   evo:<message_id> → pede o base64 à Evolution (chat/getBase64FromMediaMessage) e guarda no bucket
 //   qualquer outro   → já está no bucket, só assina
+// v3 (30/11/2026): { figurinhas: true } devolve a biblioteca de figurinhas da REDE (RPC crm_wa_figurinhas_listar,
+//   que também sincroniza) com URL assinada de cada uma. Mesma exigência de sessão (nível 1 em Conversas).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const db = createClient(
@@ -124,6 +126,23 @@ Deno.serve(async (req) => {
   try { s = await sessao(b.token, 1); } catch (e) {
     const m = String((e as Error).message);
     return json({ erro: m, detalhe: m === 'sem_permissao' ? 'Seu acesso a Conversas não permite ver mídia.' : 'Sessão expirada. Entre de novo.' }, m === 'sem_permissao' ? 403 : 401);
+  }
+  if (b.figurinhas) {
+    try {
+      const { data: lista, error: el } = await db.rpc('crm_wa_figurinhas_listar', { p_token: b.token });
+      if (el) throw el;
+      const itens = (lista ?? []) as J[];
+      if (!itens.length) return json({ ok: true, figurinhas: [] });
+      const { data: urls, error: eu } = await db.storage.from(BUCKET).createSignedUrls(itens.map((f) => f.midia_path), EXPIRA);
+      if (eu) throw eu;
+      const porPath: Record<string, string> = {};
+      (urls ?? []).forEach((u: J) => { if (u.signedUrl) porPath[u.path] = u.signedUrl; });
+      return json({ ok: true, expira_em: EXPIRA, figurinhas: itens.filter((f) => porPath[f.midia_path]).map((f) => ({
+        etag: f.etag, mime: f.mime, favorita: f.favorita, usos: f.usos, url: porPath[f.midia_path],
+      })) });
+    } catch (e) {
+      return json({ erro: String((e as Error)?.message ?? e).slice(0, 300) }, 500);
+    }
   }
   if (typeof b.mensagem_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(b.mensagem_id)) return json({ erro: 'informe mensagem_id' }, 400);
 
