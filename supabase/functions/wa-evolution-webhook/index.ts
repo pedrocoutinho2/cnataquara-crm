@@ -1,4 +1,4 @@
-// wa-evolution-webhook v6 · recebe eventos da Evolution API (WhatsApp não oficial, fase 1).
+// wa-evolution-webhook v7 · recebe eventos da Evolution API (WhatsApp não oficial, fase 1).
 // Decisões: 2026-10-03-whatsapp-api-nao-oficial-fase-1 (Evolution escolhida em 05/10/2026).
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md
 //
@@ -29,6 +29,10 @@
 //   (crm_wa_etiqueta_aplicar, no banco). O CRM nunca escreve etiqueta no WhatsApp.
 // Regras: falha FECHADO (conta sem token configurado não recebe nada); lead procurado só na
 // unidade da conta; grupo, status e canal ignorados; reentrega deduplicada pelo id da mensagem;
+// v7 (01/12/2026, incidente): rajada da Evolution (reconexão) derrubou a API do projeto. Agora:
+//   - evento só de grupo/status/canal volta 200 ANTES de qualquer acesso ao banco (nem crm_wa_eventos);
+//   - a conta da instância fica em cache na memória por 60s (antes: 1 SELECT por evento);
+//   - mensagem com mais de 10 min não dispara sugestão por IA (cada uma prendia uma tarefa de 40s).
 // o apikey que a Evolution manda no corpo nunca é gravado (o trigger do banco também remove).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -196,7 +200,9 @@ async function mensagem(conta: Conta, data: J): Promise<string | null> {
   });
   // 23505 = reentrega, ou eco de mensagem que o próprio CRM enviou
   if (error && error.code !== '23505') throw error;
-  if (!error && key?.id && (info.texto || !fromMe)) {
+  // v7: mensagem com mais de 10 min (reenvio em rajada, reconexão) não dispara sugestão por IA
+  const recente = Date.now() - new Date(ts(data?.messageTimestamp)).getTime() < 600000;
+  if (!error && recente && key?.id && (info.texto || !fromMe)) {
     // deno-lint-ignore no-explicit-any
     (globalThis as any).EdgeRuntime?.waitUntil?.(sugerirEtapa(conversaId, key.id));
   }
@@ -422,6 +428,34 @@ async function etiquetaAssociacao(conta: Conta, instancia: string, tk: string, d
   return 'etiqueta:' + String(res ?? '');
 }
 
+// cache da conta por instância (60s). Evita 1 SELECT por evento numa rajada.
+const CONTAS = new Map<string, { conta: Conta | null; ate: number }>();
+async function contaDa(instancia: string): Promise<Conta | null> {
+  const c = CONTAS.get(instancia);
+  if (c && c.ate > Date.now()) return c.conta;
+  const { data, error } = await db.from('crm_wa_contas')
+    .select('id, unidade, token_ref, ativa')
+    .eq('provider', 'evolution').eq('evolution_instancia', instancia).maybeSingle<Conta>();
+  if (error) throw error;
+  CONTAS.set(instancia, { conta: data ?? null, ate: Date.now() + 60000 });
+  return data ?? null;
+}
+
+// JID que nunca vira conversa (grupo, status, canal)
+function jidIgnorado(jid: unknown): boolean {
+  const j = String(jid ?? '');
+  return j.endsWith('@g.us') || j === 'status@broadcast' || j.endsWith('@newsletter') || j.endsWith('@broadcast');
+}
+// true quando TODOS os itens do evento são de grupo/status/canal: descarta sem tocar no banco
+function soIgnorados(evento: string, data: unknown): boolean {
+  const itens = (Array.isArray(data) ? data : [data]).filter((x) => x && typeof x === 'object') as J[];
+  if (!itens.length) return false;
+  if (evento.startsWith('messages.')) return itens.every((d) => jidIgnorado(d?.key?.remoteJid ?? d?.remoteJid));
+  if (evento.startsWith('contacts.') || evento === 'chats.upsert' || evento === 'chats.update')
+    return itens.every((d) => jidIgnorado(d?.id ?? d?.remoteJid));
+  return false;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method not allowed', { status: 405 });
 
@@ -431,9 +465,10 @@ Deno.serve(async (req) => {
   delete body.apikey;
 
   const instancia = typeof body.instance === 'string' ? body.instance : '';
-  const { data: conta } = await db.from('crm_wa_contas')
-    .select('id, unidade, token_ref, ativa')
-    .eq('provider', 'evolution').eq('evolution_instancia', instancia).maybeSingle<Conta>();
+  if (soIgnorados(String(body.event ?? ''), body.data)) return new Response('ok', { status: 200 });
+  let conta: Conta | null;
+  try { conta = await contaDa(instancia); }
+  catch { return new Response('indisponivel', { status: 503 }); }
 
   // autenticação: header x-cna-token igual ao secret da conta. Sem conta, sem secret ou
   // header errado: 401 sem gravar nada (a Evolution não reenvia 401).
