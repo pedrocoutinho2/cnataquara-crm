@@ -571,6 +571,11 @@ Pedro, 01/12/2026: fica e cobra). A cobrança sai de `loadAlerts`: lead em `expe
 não cancelado vira `TNSEMTESTE` (etiqueta "sem teste marcado" no card, para todos) e item na fila do
 responsável. Horário livre tem 30 min por padrão.
 
+**Grade da rede (01/12/2026, `sql/20261201170000_tn_grade_rede_9a20_sab10a14.sql`):** todo mundo de
+`tn_aplicadores` tem seg a sex 09h-20h e sáb 10h-14h, blocos de 30 min, `ambas`. O horário vai sendo preso
+por pessoa conforme os testes são marcados. Pessoa nova em `tn_aplicadores` (ex.: Matheus, Queimados) precisa
+das 6 faixas na grade também.
+
 ## Integração CRM → CNA Box (05/11/2026)
 
 Cada contato registrado no B2C (fora notas) entra em `crm_box_fila` pelo trigger
