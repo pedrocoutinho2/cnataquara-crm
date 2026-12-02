@@ -1794,6 +1794,19 @@ input,textarea,select{caret-color:var(--red)}
 .tnjaha span{font-size:12.5px;color:var(--gray)}
 @media(max-width:700px){.tnlay{grid-template-columns:1fr}}
 /* ===== Metas (matrícula e rema) ===== */
+/* Matriculas do mes (02/12/2026) */
+.mxbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.mxbar .rcmes b{font-size:15px;min-width:130px}
+.mxkpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.mxkpis div{background:var(--surface);border-radius:var(--r-md);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.mxkpis b{font-family:var(--display);font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.mxkpis span{font-size:12px;color:var(--gray)}
+.mxscroll{max-height:55vh;overflow:auto;border-radius:var(--r-md)}
+.mxtab tr.clik{cursor:pointer}
+.mxtab tr.clik:hover td{background:var(--pastelBlue)}
+.mxtab td small{display:block;font-size:11px;color:var(--gray)}
+.mxtab .dbtn{white-space:nowrap}
+@media(max-width:760px){.mxtab thead{display:none}}
 /* CNA Race (02/12/2026) */
 .rcwrap{display:flex;flex-direction:column;gap:14px;padding:4px 0 24px;width:100%;box-sizing:border-box}
 .rchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -2127,6 +2140,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
   <button class="btn" id="fbtn">Filtro <span class="fbadge" id="fcount" style="display:none">0</span> <span id="fcaret">▾</span></button>
   <select class="persel" id="persel" title="Período de cadastro do lead" style="display:none"></select>
   <button class="btn" id="boxbtn" style="display:none" title="Envio dos atendimentos ao CNA Box">CNA Box</button>
+  <button class="btn" id="matbtn" style="display:none" title="Matrículas fechadas por mês">Matrículas</button>
   <div class="spacer"></div>
   <button class="btn" id="csv"><span class="lg">Exportar </span>CSV</button>
   <button class="btn" id="reload" title="Recarregar dados">↻</button>
@@ -4648,6 +4662,7 @@ function buildChips(){
 function buildPeriodo(){
   const sel=$('persel');
   if($('boxbtn'))$('boxbtn').style.display=(tab==='leads'&&podeVer('leads'))?'':'none';
+  if($('matbtn'))$('matbtn').style.display=(tab==='leads'&&podeVer('leads'))?'':'none';
   if(tab==='leads')boxStatusCarrega();
   if(!sel)return;
   if(tab!=='leads'){sel.style.display='none';return;}
@@ -5076,6 +5091,7 @@ function ligaBox(){
 $('bxx').onclick=closeBox;
 $('bxov').onclick=function(e){if(e.target===$('bxov'))closeBox();};
 $('boxbtn').onclick=openBox;
+$('matbtn').onclick=openMatriculas;
 
 function FUNCS(){return SUPA_URL+'/functions/v1';}
 const WA={contas:[],contaSel:null,conversas:[],sel:null,msgs:[],templates:[],fila:[],filtro:'todas',poll:null,enviando:false,
@@ -7521,7 +7537,7 @@ $('aok').onclick=closeAlerts;
 $('aov').onclick=function(e){if(e.target===$('aov'))closeAlerts();};
 
 /* ================= Papeis e permissoes por modulo ================= */
-var PAPEIS=[['secretaria','Secretaria'],['comercial','Comercial'],['pedagogico','Pedag\u00f3gico'],['coordenacao','Coordena\u00e7\u00e3o'],['admin','Admin']];
+var PAPEIS=[['secretaria','Secretaria'],['comercial','Comercial'],['pedagogico','Pedag\u00f3gico'],['coordenacao','Coordena\u00e7\u00e3o'],['social_media','Social Media'],['admin','Admin']];
 var PERMNIVEIS=[['nenhum','Sem acesso'],['ver','Ver'],['editar','Editar'],['total','Total']];
 var NIVORD={nenhum:0,ver:1,editar:2,total:3};
 var MODULOS=[];
@@ -16085,6 +16101,93 @@ async function acAgendaRemover(a){
 var MT={d:null,pid:null,view:'matricula',lista:[],listaPid:null,fOpen:false,
   f:{q:'',tipo:'',st:{pendente:1,negociacao:1},prof:'',curso:'',resp:''},up:null};
 var MTMES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+/* ================= Matriculas do mes (02/12/2026) =================
+   Lista de leads em `fechado` pela data de fechamento, aberta pelo botao
+   "Matriculas" da aba B2C. Busca no servidor (o api() aplica a unidade): nao
+   depende de DATA.leads, que pode vir cortado no limite de linhas do PostgREST.
+   Gestao (metas editar) valida aqui mesmo (matricula_validar), uma por uma. */
+var MX={mes:null,resp:'',st:'',rows:[]};
+function openMatriculas(){if(!MX.mes)MX.mes=rcMesAtual();mxCarregar();}
+function mxMes(n){MX.mes=rcMesSoma(MX.mes,n);MX.resp='';mxCarregar();}
+async function mxCarregar(){
+  uiModal('Matrículas de '+rcMesRot(MX.mes),UN().nome+' · leads em fechado pela data de fechamento','<div class="loading">Buscando as matrículas...</div>','');
+  var ini=MX.mes,fim=rcMesSoma(MX.mes,1);
+  try{
+    MX.rows=(await api('/crm_leads?select=id,nome,nome_aluno,responsavel,curso,nivel,turma,data_fechamento,data_inicio_aulas,origem,matricula_validada_em,matricula_validada_por'+
+      '&etapa=eq.fechado&data_fechamento=gte.'+ini+'&data_fechamento=lt.'+fim+'&order=data_fechamento.desc,nome.asc'))||[];
+  }catch(e){MX.rows=null;}
+  mxRender();
+}
+function mxFiltrados(){
+  return (MX.rows||[]).filter(function(s){
+    if(MX.resp&&(s.responsavel||'')!==MX.resp)return false;
+    if(MX.st==='ok'&&!s.matricula_validada_em)return false;
+    if(MX.st==='pend'&&s.matricula_validada_em)return false;
+    return true;
+  });
+}
+function mxRender(){
+  var ed=podeEditar('metas');
+  if(MX.rows===null){
+    uiModal('Matrículas de '+rcMesRot(MX.mes),UN().nome,'<div class="mtban red"><div>Não foi possível buscar as matrículas. Verifique a conexão e tente de novo.</div><button type="button" class="dctl" onclick="mxCarregar()">Tentar de novo</button></div>',
+      '<button type="button" class="btn" onclick="uiModalClose()">Fechar</button>');return;
+  }
+  var all=MX.rows,L=mxFiltrados();
+  var resps=all.map(function(s){return s.responsavel||'';}).filter(function(v,i,a){return v&&a.indexOf(v)===i;}).sort();
+  var nVal=all.filter(function(s){return s.matricula_validada_em;}).length;
+  var h='<div class="mxbar"><div class="rcmes"><button type="button" class="dctl" onclick="mxMes(-1)" aria-label="Mês anterior">&#8249;</button>'+
+      '<b>'+esc(rcMesRot(MX.mes))+'</b><button type="button" class="dctl" onclick="mxMes(1)" aria-label="Próximo mês">&#8250;</button></div>'+
+    '<select class="fsel'+(MX.resp?' on':'')+'" onchange="MX.resp=this.value;mxRender()" aria-label="Consultor"><option value="">Todos os consultores</option>'+
+      resps.map(function(r){return '<option value="'+esc(r)+'"'+(r===MX.resp?' selected':'')+'>'+esc(r)+'</option>';}).join('')+'</select>'+
+    '<select class="fsel'+(MX.st?' on':'')+'" onchange="MX.st=this.value;mxRender()" aria-label="Validação"><option value="">Validadas e aguardando</option>'+
+      '<option value="ok"'+(MX.st==='ok'?' selected':'')+'>Só validadas</option><option value="pend"'+(MX.st==='pend'?' selected':'')+'>Só aguardando validação</option></select></div>';
+  h+='<div class="mxkpis"><div><b>'+all.length+'</b><span>matrículas no mês</span></div><div><b>'+nVal+'</b><span>validadas</span></div><div><b>'+(all.length-nVal)+'</b><span>aguardando validação</span></div></div>';
+  if(!L.length){
+    h+='<div class="rempty">'+(all.length?'Nenhuma matrícula com esses filtros. Limpe o consultor ou a validação para ver todas.':'Nenhuma matrícula em '+esc(rcMesRot(MX.mes))+'. Lead entra aqui quando é salvo como fechado.')+'</div>';
+  }else{
+    h+='<div class="mxscroll"><table class="rtab mxtab"><thead><tr><th>Aluno</th><th>Consultor</th><th>Curso</th><th>Turma</th><th class="num">Fechou em</th><th>Validação</th></tr></thead><tbody>'+
+      L.map(function(s){
+        var al=s.nome_aluno&&s.nome_aluno!==s.nome?esc(s.nome_aluno)+'<small>'+esc(s.nome)+'</small>':esc(s.nome);
+        var v=s.matricula_validada_em?'<span class="rcpill blue">&#10003; validada</span>':
+          (ed?'<button type="button" class="dbtn" onclick="event.stopPropagation();mxValidar(this,\''+s.id+'\')">Validar</button>':'<span class="rcpill">aguardando</span>');
+        return '<tr class="clik" onclick="mxAbrir(\''+s.id+'\')" title="Abrir a ficha"><td data-l="Aluno">'+al+'</td><td data-l="Consultor">'+esc(s.responsavel||'—')+'</td>'+
+          '<td data-l="Curso">'+esc([s.curso,s.nivel].filter(Boolean).join(' · ')||'—')+'</td><td data-l="Turma">'+esc(s.turma||'—')+'</td>'+
+          '<td data-l="Fechou em" class="num">'+brDate(s.data_fechamento)+'</td><td data-l="Validação">'+v+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+  }
+  uiModal('Matrículas de '+rcMesRot(MX.mes),UN().nome+' · toque na linha para abrir a ficha',h,
+    '<button type="button" class="btn" onclick="mxCSV()">Exportar CSV</button><button type="button" class="btn" onclick="uiModalClose()">Fechar</button>');
+}
+function mxAbrir(id){
+  uiModalClose();
+  if(tab!=='leads'){toast('Abra a aba Clientes B2C para ver a ficha.');return;}
+  var s=(DATA.leads||[]).find(function(x){return x.id===id;});
+  if(!s){toast('Essa ficha não está carregada na tela. Toque em ↻ e tente de novo.');return;}
+  openModal(id);
+}
+async function mxValidar(btn,id){
+  btn.disabled=true;btn.textContent='Salvando…';
+  try{
+    var r=await mtRpc('matricula_validar',{p_lead:id,p_validar:true});
+    var me=(meuUser()||{}).id||null;
+    [MX.rows||[],DATA.leads||[]].forEach(function(arr){var s=arr.find(function(x){return x.id===id;});if(s){s.matricula_validada_em=r&&r.validada_em||new Date().toISOString();s.matricula_validada_por=me;}});
+    toast('Matrícula validada');mxRender();
+  }catch(e){
+    btn.disabled=false;btn.textContent='Validar';
+    var m=String(e&&e.message||e);
+    toast(m.indexOf('lead_nao_fechado')>-1?'Esse lead não está mais como fechado.':rcErroMsg(e));
+  }
+}
+function mxCSV(){
+  var L=mxFiltrados(),q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""').replace(/\n/g,' ')+'"';};
+  var head=['Aluno','Responsável pelo cadastro','Consultor','Curso','Nível','Turma','Fechou em','Início das aulas','Origem','Validada em'];
+  var rows=L.map(function(s){return [s.nome_aluno||s.nome,s.nome,s.responsavel,s.curso,s.nivel,s.turma,brDate(s.data_fechamento),brDate(s.data_inicio_aulas),s.origem,
+    s.matricula_validada_em?new Date(s.matricula_validada_em).toLocaleString('pt-BR'):''].map(q).join(';');});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+head.join(';')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='matriculas-'+MX.mes.slice(0,7)+'.csv';a.click();
+}
+
 /* ================= CNA Race (02/12/2026) =================
    Desafios mensais de matricula entre consultores das unidades da rede.
    So conta matricula VALIDADA: crm_leads.matricula_validada_em, um check dado por

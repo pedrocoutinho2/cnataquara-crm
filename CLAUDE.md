@@ -637,3 +637,17 @@ duelo entre escolas (`duelo_escolas`, placar + acumulado diário em SVG) e "cada
 - Cores de série por unidade vêm da ordem em que as unidades aparecem nos desafios (`RCCOR`), nunca de `if`.
 - SQL: `sql/20261202183028_race_validacao_matricula.sql`, carga `sql/20261202183500_race_modulo_e_desafios_dez2026.sql`.
   Teste: `qa/cna-race.test.mjs`.
+
+## Matrículas do mês e papel Social Media (02/12/2026)
+
+- Botão **Matrículas** na barra da aba B2C (`matbtn`, `openMatriculas`, prefixo `mx*`): modal com leads em
+  `fechado` pela `data_fechamento` do mês escolhido, filtro por consultor e por validação, totais, CSV e
+  botão "Validar" por linha (`matricula_validar`, módulo `metas` editar). Busca no servidor com
+  `etapa=eq.fechado` e intervalo de `data_fechamento`, sem depender de `DATA.leads`.
+- ⚠️ `loadTab` traz `crm_leads?select=*` sem paginação. O PostgREST corta em 1.000 linhas por padrão e
+  a Taquara já tem ~940 leads: quando passar, o kanban perde leads em silêncio. Paginar antes disso.
+- Papel **`social_media`** (`20261202200520_papel_social_media`): entra nos checks de `crm_usuarios` e
+  `crm_papel_permissoes`, nasce com as mesmas permissões do comercial e está em `PAPEIS`. Não entra no
+  CNA Race nem no rodízio do WhatsApp (que olham papel `comercial` ou `consultor`). Erickson (Taquara)
+  foi movido para ele (`sql/20261202200600_erickson_social_media_taquara.sql`).
+  Teste: `qa/matriculas-mes.test.mjs`.
