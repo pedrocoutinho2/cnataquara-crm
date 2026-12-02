@@ -616,3 +616,24 @@ do Box do consultor dono do lead (`POST /Prospect/Save` do Box, JSON).
 - No JSON do Box, `Receptivo:true` = receptivo (o rádio da tela é invertido).
 
 Spec completa no vault: `10-cna/sistemas/integracao-crm-box.md`.
+
+## CNA Race (02/12/2026)
+
+Aba **CNA Race** (Comercial, módulo `race`, todos os papéis `ver`): desafios mensais de matrícula entre
+consultores das unidades. Tela em `openRace` (prefixo `rc*`): pódio por escola (desafio `melhor_por_escola`),
+duelo entre escolas (`duelo_escolas`, placar + acumulado diário em SVG) e "cada um contra si mesmo"
+(mês atual até hoje × mês anterior até o mesmo dia).
+
+- **Só conta matrícula validada:** `crm_leads.matricula_validada_em/_por`. O check fica na ficha do lead
+  fechado (`#fValida`, `rcSyncValida`) e grava por `matricula_validar` (módulo `metas` nível editar:
+  Pedro, Isaac, Eliane). O trigger `a01_leads_guarda_validacao` desfaz qualquer escrita nessas colunas
+  fora da RPC (`crm_leads` ainda tem `anon_all`).
+- **Ranking da rede inteira** é exceção aprovada pelo Pedro em 02/12/2026: `race_painel` devolve só nome
+  e total, nunca lead. Consultor = vínculo ativo com `consultor` ou papel `comercial`, casado por nome
+  com `crm_leads.responsavel`. Matrícula de responsável fora dessa lista conta só no total da escola.
+- **Desempate:** quem chegou primeiro ao número (`chegou_em` = data da última matrícula do total).
+- Desafios em `crm_race_desafios` (rede, `unidades text[]`, RLS sem policy), cadastrados pelo modal
+  "Desafios do mês" (`race_desafio_salvar`, `race_desafio_excluir`, módulo `metas` editar).
+- Cores de série por unidade vêm da ordem em que as unidades aparecem nos desafios (`RCCOR`), nunca de `if`.
+- SQL: `sql/20261202183028_race_validacao_matricula.sql`, carga `sql/20261202183500_race_modulo_e_desafios_dez2026.sql`.
+  Teste: `qa/cna-race.test.mjs`.

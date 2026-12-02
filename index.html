@@ -1794,6 +1794,75 @@ input,textarea,select{caret-color:var(--red)}
 .tnjaha span{font-size:12.5px;color:var(--gray)}
 @media(max-width:700px){.tnlay{grid-template-columns:1fr}}
 /* ===== Metas (matrícula e rema) ===== */
+/* CNA Race (02/12/2026) */
+.rcwrap{display:flex;flex-direction:column;gap:14px;padding:4px 0 24px;width:100%;box-sizing:border-box}
+.rchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rcmes{display:flex;align-items:center;gap:8px}
+.rcmes b{font-family:var(--display);font-size:17px;font-weight:600;color:var(--ink);min-width:150px;text-align:center}
+.rcheadr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rcsub{font-size:12px;color:var(--gray);line-height:1.4}
+.rcempty{background:var(--white);border:1px dashed var(--line);border-radius:var(--r-lg);padding:14px 16px;font-size:13px;color:var(--gray);line-height:1.5}
+.rcempty b{color:var(--ink)}
+.rccard{background:var(--white);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.rccard h3{font-family:var(--display);font-size:15px;font-weight:600;color:var(--ink);margin:0}
+.rcct{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.rcpill{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:var(--r-pill);background:var(--surface);color:var(--gray);white-space:nowrap}
+.rcpill.red{background:var(--pastelRed);color:var(--redDark)}
+.rcpill.blue{background:var(--pastelBlue);color:var(--blue)}
+.rcpodiocard{border-color:var(--red);box-shadow:inset 0 3px 0 var(--red)}
+.rcpods{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.rcpod{background:var(--surface);border-radius:var(--r-md);padding:10px 10px 0;display:flex;flex-direction:column;min-width:0}
+.rcpodh{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;font-family:var(--display);font-size:13px}
+.rcpodvazio{font-size:12px;color:var(--gray);padding:18px 6px 20px;text-align:center;line-height:1.45}
+.rcdegraus{display:flex;align-items:flex-end;gap:6px}
+.rcdeg{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}
+.rcdeg.vazio{visibility:hidden}
+.rcav{width:30px;height:30px;border-radius:50%;background:var(--white);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:600;font-size:12px;margin-bottom:4px}
+.rcdeg.top .rcav{width:42px;height:42px;font-size:16px;background:var(--red);border-color:var(--red);color:var(--white)}
+.rcdn{font-size:11px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rcdeg.top .rcdn{font-size:13px;font-weight:600}
+.rccrown{color:var(--red)}
+.rcbloco{width:100%;margin-top:4px;border-radius:8px 8px 0 0;background:var(--white);border:1px solid var(--line);border-bottom:0;display:flex;flex-direction:column;align-items:center;padding-top:6px;box-sizing:border-box;transition:height .8s ease}
+.rcbloco b{font-family:var(--display);font-size:16px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
+.rcbloco small{font-size:11px;color:var(--gray)}
+.rcdeg.top .rcbloco{background:var(--red);border-color:var(--red)}
+.rcdeg.top .rcbloco b{font-size:24px;color:var(--white)}
+.rcdeg.top .rcbloco small{color:var(--white)}
+.rcduelo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px;align-items:center}
+.rcvs{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}
+.rcvs>div{display:flex;flex-direction:column}
+.rcvs .rcdir{text-align:right}
+.rcbig{font-family:var(--display);font-size:36px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.rcsplit{display:flex;height:14px;border-radius:var(--r-pill);overflow:hidden;background:var(--surface)}
+.rcsplit i{display:block;transition:width .9s ease}
+.rclider{text-align:center;margin-top:10px}
+.rcbarl{display:grid;grid-template-columns:90px minmax(0,1fr) 30px;gap:8px;align-items:center;font-size:12px;margin-bottom:6px}
+.rcbarl b{text-align:right;font-variant-numeric:tabular-nums}
+.rctrack{position:relative;height:14px;background:var(--surface);border-radius:var(--r-pill)}
+.rctrack i{display:block;height:14px;border-radius:var(--r-pill);transition:width .9s ease}
+.rctrack em{position:absolute;top:-3px;width:3px;height:20px;background:var(--ink);border-radius:2px}
+.rcsvg{width:100%;height:auto;display:block}
+.rcgl{stroke:var(--line);stroke-width:1}
+.rcgt{font-size:10px;fill:var(--gray)}
+.rcleg{display:flex;gap:14px;font-size:11px;color:var(--gray);margin-top:4px}
+.rcleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.rctabs{display:flex;gap:6px;flex-wrap:wrap}
+.rctabs button{border:1px solid var(--line);background:var(--white);color:var(--gray);border-radius:var(--r-sm);padding:5px 11px;font-size:12px;cursor:pointer}
+.rctabs button.on{background:var(--blue);border-color:var(--blue);color:var(--white)}
+.rcselfl{display:flex;flex-direction:column;gap:4px}
+.rcself{display:grid;grid-template-columns:110px minmax(0,1fr) 32px 130px;gap:10px;align-items:center;padding:5px 0}
+.rcsn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcself>b{font-family:var(--display);font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+.rcdrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rcdbtn{display:flex;gap:6px;flex-shrink:0}
+.rcval{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:var(--r-md);padding:9px 12px;font-size:13px;line-height:1.4;background:var(--pastelBlue);color:var(--blue)}
+.rcval.ok{background:var(--surface);color:var(--ink)}
+@media (max-width:760px){
+  .rcduelo{grid-template-columns:1fr}
+  .rcself{grid-template-columns:80px minmax(0,1fr) 28px;row-gap:2px}
+  .rcself .rcpill{grid-column:2/4;justify-self:start}
+  .rcmes b{min-width:0}
+}
 .mtwrap{display:flex;flex-direction:column;gap:14px;padding:4px 0 24px;width:100%;box-sizing:border-box}
 .mtbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .mtbar .l,.mtbar .r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
@@ -2012,6 +2081,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
       <a data-t="empresas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 20.5V6.6L12 3.2l7.8 3.4v13.9"/><path d="M2.6 20.5h18.8"/><path d="M9.6 20.5V16h4.8v4.5"/><path d="M8.4 10.2h1.4M14.2 10.2h1.4"/></svg><span>Empresas</span></a>
       <a data-t="parceiros" title="Parcerias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m11.2 6.4 2.4-2.2a3.4 3.4 0 0 1 4.8 4.8l-3.6 3.6"/><path d="m12.8 17.6-2.4 2.2a3.4 3.4 0 0 1-4.8-4.8l3.6-3.6"/><path d="m9.2 14.8 5.6-5.6"/></svg><span>Parcerias</span></a>
       <a data-t="acoes" title="Ações comerciais"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.2v3.6a1.6 1.6 0 0 0 1.6 1.6h2.2l6.4 4V4.6l-6.4 4H5.2a1.6 1.6 0 0 0-1.6 1.6Z"/><path d="M17.8 9.2a4 4 0 0 1 0 5.6"/><path d="M7.4 15.4v3.4a1.6 1.6 0 0 0 1.6 1.6h.9"/></svg><span>Ações comerciais</span><b class="nb" id="nbAcoes">0</b></a>
+      <a data-t="race" title="CNA Race"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 21.2V3.6"/><path d="M5.2 4.4h11.6l-2.4 4.2 2.4 4.2H5.2"/></svg><span>CNA Race</span></a>
       </div>
     </div>
     <div class="sgroup" id="sg_atendimento">
@@ -3408,6 +3478,12 @@ function openModal(id){
     form.appendChild(d);
     if(f.t==='turmas')fillTurmas(d.querySelector('select'),v);
   });
+  /* CNA Race: check de validacao da matricula (so com lead salvo) */
+  if(tab==='leads'&&s){
+    const dv=document.createElement('div');dv.className='f full';dv.id='fValida';dv.style.display='none';
+    dv.innerHTML='<label>Valida\u00e7\u00e3o da matr\u00edcula</label><div class="rcvalbox"></div>';
+    const fi=$('fInicio');if(fi)fi.after(dv);else form.appendChild(dv);
+  }
   const wfc=$('waFichaConv');
   if(wfc&&s)wfc.onclick=function(){
     if(DIRTY&&!confirm('Você tem alterações não salvas na ficha. Sair mesmo assim?'))return;
@@ -3850,6 +3926,7 @@ function syncMatricula(){
     const el=w.querySelector('[data-k='+p[1]+']');
     w.style.display=(on||!!(el&&el.value))?'':'none';
   });
+  rcSyncValida();
 }
 
 /* Campo de data vazio mostra dd/mm/aaaa em preto cheio e parece preenchido errado.
@@ -6741,6 +6818,7 @@ function setTab(t){
   $('q').placeholder=(t==='leads')?'Buscar por nome ou número...':'Buscar por nome, decisor, bairro...';
   if(t==='inicio'){openInicio();return;}
   if(t==='relatorios'){RVIEW=RGO||relHome();RGO=null;openReports();return;}
+  if(t==='race'){openRace();return;}
   if(t==='metas'){openMetas();return;}
   if(t==='equipe'){openTeam();return;}
   if(t==='mural'){openMural();return;}
@@ -6772,7 +6850,7 @@ const NAVGRP={inicio:'',leads:'comercial',escolas:'comercial',empresas:'comercia
   relatorios:'gestao',metas:'gestao',equipe:'gestao'};
 const NAVTIT={inicio:'Início',leads:'Clientes B2C',escolas:'Escolas',empresas:'Empresas',parceiros:'Parcerias',acoes:'Ações comerciais',conversas:'Conversas',
   calc:'Calculadora',turmas:'Turmas',calendario:'Calendário',testes:'Testes de nível',mural:'Mural de avisos',faq:'Dúvidas frequentes',
-  atas:'Atas de reunião',demandas:'Demandas',relatorios:'Relatórios',metas:'Metas',equipe:'Equipe'};
+  atas:'Atas de reunião',demandas:'Demandas',relatorios:'Relatórios',metas:'Metas',equipe:'Equipe',race:'CNA Race'};
 
 /* grupos abrem e fecham so por clique; trocar de tela nunca fecha nada */
 function salvaGrupos(){
@@ -7456,7 +7534,7 @@ function telaKanban(t){return !!KANBAN[t||tab];}
 
 var NAVMOD={inicio:'inicio',leads:'leads',escolas:'escolas',empresas:'empresas',parceiros:'parceiros',acoes:'acoes',conversas:'conversas',
   calc:'calc',turmas:'turmas',calendario:'calendario',testes:'testes',mural:'mural',faq:'mural',atas:'atas',demandas:'tarefas',
-  relatorios:'rel_meudia',metas:'metas',equipe:'equipe'};
+  relatorios:'rel_meudia',metas:'metas',equipe:'equipe',race:'race'};
 
 async function loadPerms(){
   try{
@@ -7496,7 +7574,7 @@ function tabLiberada(t){
   return podeVer(m);
 }
 function primeiraTabPermitida(){
-  var ordem=['inicio','leads','acoes','turmas','calendario','testes','atas','demandas','mural','faq','conversas','calc','relatorios','escolas','empresas','parceiros','equipe'];
+  var ordem=['inicio','leads','acoes','turmas','calendario','testes','atas','demandas','mural','faq','conversas','calc','race','relatorios','escolas','empresas','parceiros','equipe'];
   for(var i=0;i<ordem.length;i++){if(tabLiberada(ordem[i]))return ordem[i];}
   return 'inicio';
 }
@@ -16007,6 +16085,302 @@ async function acAgendaRemover(a){
 var MT={d:null,pid:null,view:'matricula',lista:[],listaPid:null,fOpen:false,
   f:{q:'',tipo:'',st:{pendente:1,negociacao:1},prof:'',curso:'',resp:''},up:null};
 var MTMES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+/* ================= CNA Race (02/12/2026) =================
+   Desafios mensais de matricula entre consultores das unidades da rede.
+   So conta matricula VALIDADA: crm_leads.matricula_validada_em, um check dado por
+   quem edita metas depois de conferir no CNA Box (matricula_validar).
+   Ranking da rede inteira e' excecao aprovada pelo Pedro em 02/12/2026: so nome e
+   total, nunca lead. Desempate: quem chegou primeiro (data da ultima matricula que
+   compoe o total). Tudo por RPC com token: race_painel, race_desafio_salvar,
+   race_desafio_excluir. Cores de serie por unidade sao dado de JS, nao estilo. */
+var RC={mes:null,d:null,uns:{},ordem:[],self:null,dsf:null};
+var RCCOR=['#E6143C','#19408B','#5A5A5A','#0E7490','#A30E2A'];
+var RCMES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+var RCMESC=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+
+function rcMesAtual(){var h=hojeISO();return h.slice(0,8)+'01';}
+function rcMesRot(iso){var p=String(iso||'').split('-');return RCMES[+p[1]-1]+' '+p[0];}
+function rcMesSoma(iso,n){var p=iso.split('-'),y=+p[0],m=+p[1]-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+String(m+1).padStart(2,'0')+'-01';}
+function rcUltimoDia(iso){var p=iso.split('-');return new Date(+p[0],+p[1],0).getDate();}
+function rcRs(v){return Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:2});}
+function rcNome(sl){return RC.uns[sl]||sl;}
+function rcCor(sl){var i=RC.ordem.indexOf(sl);return RCCOR[(i<0?0:i)%RCCOR.length];}
+function rcIni(nome){return String(nome||'?').trim().charAt(0).toUpperCase();}
+function rcErroMsg(e){
+  var k=mtErro(e);
+  if(k==='indisponivel')return 'O CNA Race ainda não está disponível.';
+  if(k==='sessao')return 'Sua sessão expirou para esta tela. Saia e entre de novo.';
+  return mtMsgErro(k);
+}
+
+async function rcCarregarUnidades(){
+  if(RC.unsOk)return;
+  try{var r=await api('/crm_unidades?select=slug,nome');(r||[]).forEach(function(x){RC.uns[x.slug]=x.nome;});RC.unsOk=true;}catch(e){}
+}
+function rcMontaOrdem(){
+  var o=[],add=function(s){if(s&&o.indexOf(s)<0)o.push(s);};
+  (RC.d.desafios||[]).forEach(function(d){(d.unidades||[]).forEach(add);});
+  add(UNIDADE);
+  (RC.d.consultores||[]).forEach(function(c){add(c.unidade);});
+  Object.keys(RC.uns).sort().forEach(add);
+  RC.ordem=o;
+}
+/* mais matriculas primeiro; empate decide quem chegou antes ao numero */
+function rcRank(sl){
+  return (RC.d.consultores||[]).filter(function(c){return c.unidade===sl;}).sort(function(a,b){
+    if(b.mes!==a.mes)return b.mes-a.mes;
+    var ca=a.chegou_em||'9999',cb=b.chegou_em||'9999';
+    if(ca!==cb)return ca<cb?-1:1;
+    return String(a.nome).localeCompare(String(b.nome));
+  });
+}
+function rcEscola(sl){return (RC.d.escolas||[]).find(function(e){return e.unidade===sl;})||{unidade:sl,total:0};}
+
+async function openRace(){
+  $('stats').innerHTML='';
+  if(!sessTok()){$('board').innerHTML='<div class="rcwrap"><div class="mtban red"><div>'+rcErroMsg('sessao_invalida')+'</div></div></div>';return;}
+  if(!RC.mes)RC.mes=rcMesAtual();
+  $('board').innerHTML='<div class="loading">Alinhando o grid do CNA Race...</div>';
+  try{
+    await rcCarregarUnidades();
+    RC.d=await mtRpc('race_painel',{p_mes:RC.mes});
+  }catch(e){$('board').innerHTML='<div class="rcwrap"><div class="mtban red"><div>'+esc(rcErroMsg(e))+'</div></div></div>';return;}
+  rcMontaOrdem();
+  if(!RC.self||RC.ordem.indexOf(RC.self)<0)RC.self=(RC.ordem.indexOf(UNIDADE)>-1?UNIDADE:RC.ordem[0]);
+  rcRender();
+}
+function rcMudaMes(n){RC.mes=rcMesSoma(RC.mes,n);openRace();}
+
+function rcRender(){
+  var d=RC.d,atual=RC.mes===rcMesAtual();
+  var h='<div class="rcwrap">';
+  var resta=atual?(rcUltimoDia(RC.mes)-d.dia_corte):0;
+  h+='<div class="rchead"><div class="rcmes">'+
+       '<button type="button" class="dctl" onclick="rcMudaMes(-1)" aria-label="Mês anterior">&#8249;</button>'+
+       '<b>'+esc(rcMesRot(RC.mes))+'</b>'+
+       '<button type="button" class="dctl" onclick="rcMudaMes(1)" aria-label="Próximo mês">&#8250;</button></div>'+
+     '<div class="rcheadr">'+(atual?'<span class="rcsub">'+(resta>0?resta+' dia'+(resta>1?'s':'')+' para o fim do mês':'Último dia do mês')+'</span>':'<span class="rcsub">Mês encerrado</span>')+
+       (d.pode_editar?'<button type="button" class="btn" onclick="rcDesafios()">Desafios do mês</button>':'')+
+       '<button type="button" class="dctl" onclick="openRace()" title="Atualizar">&#8635;</button></div></div>';
+
+  if(d.pode_editar){
+    var pend=(d.escolas||[]).filter(function(e){return e.pendentes>0;});
+    if(pend.length)h+='<div class="mtban"><div><b>Matrículas aguardando validação:</b> '+
+      pend.map(function(e){return esc(rcNome(e.unidade))+' '+e.pendentes;}).join(' · ')+
+      '. Só matrícula validada conta no CNA Race. Valide na ficha do lead fechado, depois de conferir no Box.</div></div>';
+  }
+
+  var ds=d.desafios||[];
+  if(!ds.length){
+    h+='<div class="rcempty"><b>Nenhum desafio lançado para '+esc(rcMesRot(RC.mes))+'.</b><br>'+
+      (d.pode_editar?'Toque em "Desafios do mês" para lançar o primeiro. Os rankings abaixo já contam as matrículas validadas.':'Assim que a gestão lançar o desafio, ele aparece aqui. O ranking abaixo já conta as matrículas validadas.')+'</div>';
+  }
+  var temPodio=false;
+  ds.forEach(function(x,i){if(x.tipo==='melhor_por_escola'){h+=rcPodio(x,i+1);temPodio=true;}});
+  if(!temPodio)h+=rcPodio(null,0);
+  ds.forEach(function(x,i){if(x.tipo==='duelo_escolas')h+=rcDuelo(x,i+1);});
+  h+=rcSelf();
+  h+='</div>';
+  $('board').innerHTML=h;
+}
+
+function rcPremio(x){
+  if(x.premio_rs==null||x.premio_rs==='')return '';
+  return '<span class="rcpill red">'+(x.premio_base==='por_consultor'?'+ R$ '+rcRs(x.premio_rs)+' por consultor':'1º lugar: + R$ '+rcRs(x.premio_rs))+'</span>';
+}
+function rcPodio(x,n){
+  var uns=x?(x.unidades||[]):RC.ordem.filter(function(s){return rcRank(s).length;});
+  var h='<section class="rccard rcpodiocard"><div class="rcct"><div><h3>'+
+    (x?'Desafio '+n+' · '+esc(x.titulo):'Pódio de cada escola')+'</h3>'+
+    '<div class="rcsub">'+esc(x&&x.descricao?x.descricao:'O consultor com mais matrículas validadas em cada escola')+'</div></div>'+(x?rcPremio(x):'')+'</div>';
+  h+='<div class="rcpods">'+uns.map(function(sl){
+    var L=rcRank(sl).filter(function(c){return c.mes>0;}),cor=rcCor(sl);
+    var tag='';
+    if(L.length>1){
+      var g=L[0].mes-L[1].mes;
+      if(g===0)tag=L[0].chegou_em===L[1].chegou_em?'<span class="rcpill red">empate</span>':'<span class="rcpill red" title="Mesmo número: na frente quem chegou primeiro">empate, decide a data</span>';
+      else tag='<span class="rcpill '+(g<=1?'red':'')+'">'+(g<=1?'disputa: ':'')+'+'+g+'</span>';
+    }
+    var p='<div class="rcpod"><div class="rcpodh"><b style="color:'+cor+'">'+esc(rcNome(sl))+'</b>'+tag+'</div>';
+    if(!L.length)return p+'<div class="rcpodvazio">Ninguém pontuou ainda. A primeira matrícula validada abre o pódio.</div></div>';
+    var ord=[1,0,2],alt=[58,92,40];
+    p+='<div class="rcdegraus">'+ord.map(function(ix,j){
+      var c=L[ix];if(!c)return '<div class="rcdeg vazio"></div>';
+      var top=ix===0;
+      return '<div class="rcdeg'+(top?' top':'')+'"><span class="rcav"'+(top?'':' style="color:'+cor+'"')+'>'+esc(rcIni(c.nome))+'</span>'+
+        '<span class="rcdn">'+(top?'<span class="rccrown" aria-hidden="true">&#9813;</span> ':'')+esc(c.nome)+'</span>'+
+        '<span class="rcbloco" style="height:'+alt[j]+'px"><b>'+c.mes+'</b><small>'+(ix+1)+'º</small></span></div>';
+    }).join('')+'</div></div>';
+    return p;
+  }).join('')+'</div></section>';
+  return h;
+}
+
+function rcDuelo(x,n){
+  var uns=x.unidades||[];
+  var E=uns.map(function(sl){return rcEscola(sl);});
+  var ord=E.slice().sort(function(a,b){if(b.total!==a.total)return b.total-a.total;var ca=a.chegou_em||'9999',cb=b.chegou_em||'9999';return ca<cb?-1:(ca>cb?1:0);});
+  var lid='';
+  if(ord.length>1&&ord[0].total>0){
+    var g=ord[0].total-ord[1].total;
+    lid=g>0?esc(rcNome(ord[0].unidade))+' na frente por '+g:(ord[0].chegou_em===ord[1].chegou_em?'Empate':esc(rcNome(ord[0].unidade))+' na frente pela data');
+  }else lid='Ninguém pontuou ainda';
+  var h='<section class="rccard"><div class="rcct"><div><h3>Desafio '+n+' · '+esc(x.titulo)+'</h3>'+
+    '<div class="rcsub">'+esc(x.descricao||'Ganha a escola com mais matrículas validadas no mês')+'</div></div>'+rcPremio(x)+'</div>';
+  h+='<div class="rcduelo"><div class="rcplacar">';
+  if(E.length===2){
+    var tot=(E[0].total+E[1].total)||1,w0=E[0].total+E[1].total?E[0].total/tot*100:50;
+    h+='<div class="rcvs"><div><b class="rcbig" style="color:'+rcCor(E[0].unidade)+'">'+E[0].total+'</b><span class="rcsub">'+esc(rcNome(E[0].unidade))+'</span></div>'+
+       '<div class="rcdir"><b class="rcbig" style="color:'+rcCor(E[1].unidade)+'">'+E[1].total+'</b><span class="rcsub">'+esc(rcNome(E[1].unidade))+'</span></div></div>'+
+       '<div class="rcsplit"><i style="width:'+w0+'%;background:'+rcCor(E[0].unidade)+'"></i><i style="width:'+(100-w0)+'%;background:'+rcCor(E[1].unidade)+'"></i></div>';
+  }else{
+    var mx=Math.max.apply(null,E.map(function(e){return e.total;}).concat([1]));
+    h+=ord.map(function(e){return '<div class="rcbarl"><span>'+esc(rcNome(e.unidade))+'</span><div class="rctrack"><i style="width:'+(e.total/mx*100)+'%;background:'+rcCor(e.unidade)+'"></i></div><b>'+e.total+'</b></div>';}).join('');
+  }
+  h+='<div class="rclider"><span class="rcpill red">'+lid+'</span></div></div>';
+  h+='<div class="rcgraf">'+rcGrafico(uns)+'</div></div></section>';
+  return h;
+}
+
+/* acumulado diario por unidade, SVG a mao (padrao dos relatorios) */
+function rcGrafico(uns){
+  var ult=RC.mes===rcMesAtual()?RC.d.dia_corte:rcUltimoDia(RC.mes),W=520,H=170,pl=28,pr=10,pt=10,pb=24;
+  var serie={},mx=1;
+  uns.forEach(function(sl){
+    var por={};(RC.d.diario||[]).forEach(function(x){if(x.unidade===sl)por[+String(x.dia).slice(8,10)]=x.n;});
+    var a=0,s=[];for(var dd=1;dd<=ult;dd++){a+=(por[dd]||0);s.push(a);}
+    serie[sl]=s;mx=Math.max(mx,a);
+  });
+  var tot=rcUltimoDia(RC.mes),X=function(dd){return pl+(dd-1)/(Math.max(tot-1,1))*(W-pl-pr);},Y=function(v){return H-pb-v/mx*(H-pt-pb);};
+  var g='<svg viewBox="0 0 '+W+' '+H+'" class="rcsvg" role="img" aria-label="Matrículas acumuladas no mês por escola">';
+  [0,Math.round(mx/2),mx].forEach(function(v){g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" class="rcgl"/><text x="'+(pl-6)+'" y="'+(Y(v)+4)+'" text-anchor="end" class="rcgt">'+v+'</text>';});
+  [1,10,20,tot].forEach(function(dd){g+='<text x="'+X(dd)+'" y="'+(H-6)+'" text-anchor="middle" class="rcgt">'+dd+'/'+RC.mes.slice(5,7)+'</text>';});
+  uns.forEach(function(sl){
+    var s=serie[sl];if(!s.length)return;
+    g+='<polyline fill="none" stroke="'+rcCor(sl)+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="'+s.map(function(v,i){return X(i+1).toFixed(1)+','+Y(v).toFixed(1);}).join(' ')+'"/>';
+    g+='<circle cx="'+X(s.length).toFixed(1)+'" cy="'+Y(s[s.length-1]).toFixed(1)+'" r="3.4" fill="'+rcCor(sl)+'"/>';
+  });
+  g+='</svg><div class="rcleg">'+uns.map(function(sl){return '<span><i style="background:'+rcCor(sl)+'"></i>'+esc(rcNome(sl))+'</span>';}).join('')+'</div>';
+  return g;
+}
+
+function rcSelf(){
+  var uns=RC.ordem.filter(function(s){return rcRank(s).length;});
+  var atual=RC.mes===rcMesAtual(),antRot=RCMESC[+rcMesSoma(RC.mes,-1).slice(5,7)-1];
+  var h='<section class="rccard"><div class="rcct"><div><h3>Cada um contra si mesmo</h3><div class="rcsub">Barra = '+
+    esc(RCMESC[+RC.mes.slice(5,7)-1])+(atual?' até hoje':'')+' · marca = '+antRot+(atual?' até o mesmo dia':' inteiro')+'</div></div>'+
+    '<div class="rctabs">'+uns.map(function(sl){return '<button type="button" class="'+(sl===RC.self?'on':'')+'" onclick="RC.self=\''+esc(sl)+'\';rcRender()">'+esc(rcNome(sl))+'</button>';}).join('')+'</div></div>';
+  var L=rcRank(RC.self);
+  if(!L.length)return h+'<div class="rcpodvazio">Sem consultores ativos nesta escola.</div></section>';
+  var mx=Math.max.apply(null,L.map(function(c){return Math.max(c.mes,c.ant);}).concat([1]))*1.1,cor=rcCor(RC.self);
+  h+='<div class="rcselfl">'+L.map(function(c){
+    var dd=c.mes-c.ant,tag;
+    if(!c.mes&&!c.ant)tag='<span class="rcpill">sem matrícula ainda</span>';
+    else if(dd>0)tag='<span class="rcpill blue">&#8599; +'+dd+' vs '+antRot+'</span>';
+    else if(dd<0)tag='<span class="rcpill red">&#8600; '+dd+' vs '+antRot+'</span>';
+    else tag='<span class="rcpill">igual a '+antRot+'</span>';
+    return '<div class="rcself"><span class="rcsn">'+esc(c.nome)+'</span><div class="rctrack"><i style="width:'+(c.mes/mx*100)+'%;background:'+cor+'"></i>'+
+      (c.ant?'<em style="left:'+(c.ant/mx*100)+'%" title="'+antRot+': '+c.ant+'"></em>':'')+'</div><b>'+c.mes+'</b>'+tag+'</div>';
+  }).join('')+'</div></section>';
+  return h;
+}
+
+/* ---------- Desafios do mes (so quem edita metas) ---------- */
+function rcDesafios(){
+  var ds=RC.d.desafios||[];
+  var body=ds.length?ds.map(function(x,i){
+    return '<div class="rcdrow"><div><b>Desafio '+(i+1)+' · '+esc(x.titulo)+'</b><div class="rcsub">'+
+      (x.tipo==='duelo_escolas'?'Duelo de escolas':'Melhor de cada escola')+' · '+(x.unidades||[]).map(function(s){return esc(rcNome(s));}).join(', ')+
+      (x.premio_rs!=null?' · R$ '+rcRs(x.premio_rs)+(x.premio_base==='por_consultor'?' por consultor':' ao vencedor'):'')+'</div></div>'+
+      '<div class="rcdbtn"><button type="button" class="dbtn" onclick="rcDesafioForm(\''+x.id+'\')">Editar</button>'+
+      '<button type="button" class="btn danger" onclick="rcDesafioExcluir(this,\''+x.id+'\')">Excluir</button></div></div>';
+  }).join(''):'<div class="rempty">Nenhum desafio em '+esc(rcMesRot(RC.mes))+'. Toque em "+ Novo desafio" para lançar.</div>';
+  uiModal('Desafios de '+rcMesRot(RC.mes),'Aparecem para as equipes das escolas escolhidas',body,
+    '<button type="button" class="btn primary" onclick="rcDesafioForm(null)">+ Novo desafio</button><button type="button" class="btn" onclick="uiModalClose()">Fechar</button>');
+}
+function rcDesafioForm(id){
+  var x=id?(RC.d.desafios||[]).find(function(d){return d.id===id;}):null;
+  var nomes=RC.ordem.map(rcNome);
+  var sel=x?(x.unidades||[]).map(rcNome):[];
+  var body='<div class="grid">'+
+    '<div class="f full"><label>Tipo <b class="req">*</b></label><select id="rcfTipo">'+
+      '<option value="melhor_por_escola"'+(x&&x.tipo==='melhor_por_escola'?' selected':'')+'>Melhor de cada escola (pódio por escola)</option>'+
+      '<option value="duelo_escolas"'+(x&&x.tipo==='duelo_escolas'?' selected':'')+'>Duelo de escolas (ganha a escola com mais matrículas)</option></select></div>'+
+    '<div class="f full"><label>Título <b class="req">*</b></label><input id="rcfTit" maxlength="80" value="'+esc(x?x.titulo:'')+'" placeholder="Taquara x Queimados"></div>'+
+    '<div class="f full"><label>Regra em uma frase</label><input id="rcfDesc" maxlength="160" value="'+esc(x&&x.descricao||'')+'" placeholder="O consultor com mais matrículas em cada escola ganha o bônus"></div>'+
+    '<div class="f full"><label>Escolas <b class="req">*</b></label>'+uiPickHTML('rcfUn',{itens:nomes,sel:sel,ph:'Digite o nome da escola'})+'</div>'+
+    '<div class="f"><label>Prêmio (R$)</label><input id="rcfRs" type="number" min="0" step="1" value="'+(x&&x.premio_rs!=null?x.premio_rs:'')+'" placeholder="100"></div>'+
+    '<div class="f"><label>Quem recebe</label><select id="rcfBase"><option value="vencedor"'+(x&&x.premio_base==='vencedor'?' selected':'')+'>O vencedor</option>'+
+      '<option value="por_consultor"'+(x&&x.premio_base==='por_consultor'?' selected':'')+'>Cada consultor da escola vencedora</option></select></div>'+
+    '<div class="f"><label>Ordem na tela</label><input id="rcfOrd" type="number" min="1" step="1" value="'+(x?x.ordem:((RC.d.desafios||[]).length+1))+'"></div>'+
+    '</div>';
+  uiModal(x?'Editar desafio':'Novo desafio',rcMesRot(RC.mes),body,
+    '<button type="button" class="btn primary" id="rcfSalvar" onclick="rcDesafioSalvar(\''+(id||'')+'\')">Salvar</button><button type="button" class="btn" onclick="rcDesafios()">Voltar</button>');
+  uiPickBind('rcfUn');uiFoco('rcfTit');
+}
+async function rcDesafioSalvar(id){
+  var tit=$('rcfTit'),uns=uiPickVal('rcfUn');
+  tit.classList.toggle('need',!tit.value.trim());
+  if(!tit.value.trim()){toast('Escreva o título do desafio.');return;}
+  if(!uns.length){toast('Escolha pelo menos uma escola.');return;}
+  var tipo=$('rcfTipo').value;
+  if(tipo==='duelo_escolas'&&uns.length<2){toast('Duelo precisa de pelo menos duas escolas.');return;}
+  var slug={};RC.ordem.forEach(function(s){slug[rcNome(s)]=s;});
+  var b=$('rcfSalvar');b.disabled=true;b.textContent='Salvando…';
+  try{
+    await mtRpc('race_desafio_salvar',{p_d:{id:id||null,competencia:RC.mes,tipo:tipo,titulo:tit.value.trim(),descricao:$('rcfDesc').value.trim(),
+      unidades:uns.map(function(n){return slug[n];}),premio_rs:$('rcfRs').value,premio_base:$('rcfBase').value,ordem:$('rcfOrd').value}});
+    uiModalClose();toast('Desafio salvo');openRace();
+  }catch(e){b.disabled=false;b.textContent='Salvar';toast(rcErroMsg(e));}
+}
+async function rcDesafioExcluir(btn,id){
+  if(!btn.classList.contains('confirm')){btn.classList.add('confirm');btn.textContent='Toque de novo para excluir';return;}
+  btn.disabled=true;
+  try{await mtRpc('race_desafio_excluir',{p_id:id});uiModalClose();toast('Desafio excluído');openRace();}
+  catch(e){btn.disabled=false;toast(rcErroMsg(e));}
+}
+
+/* ---------- Validacao na ficha do lead ---------- */
+function rcValidaHTML(s){
+  var ed=podeEditar('metas');
+  if(s.matricula_validada_em){
+    var q=(USERS||[]).find(function(u){return u.id===s.matricula_validada_por;});
+    var dt=new Date(s.matricula_validada_em);
+    return '<div class="rcval ok"><span>&#10003; Matrícula validada em '+dt.toLocaleDateString('pt-BR')+' às '+dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+
+      (q?' por '+esc(q.nome):'')+'. Conta no CNA Race.</span>'+
+      (ed?'<button type="button" class="btn" onclick="rcValidar(this,false)">Desfazer</button>':'')+'</div>';
+  }
+  return '<div class="rcval"><span>'+(ed?'Confira a matrícula no CNA Box e valide. Só matrícula validada conta no CNA Race.':'Aguardando a gestão validar no CNA Box. Depois disso conta no CNA Race.')+'</span>'+
+    (ed?'<button type="button" class="dbtn" onclick="rcValidar(this,true)">Validar matrícula</button>':'')+'</div>';
+}
+function rcSyncValida(){
+  var w=$('fValida');if(!w)return;
+  var se=document.querySelector('#form [data-k=etapa]');
+  var s=editing?(DATA.leads||[]).find(function(x){return x.id===editing;}):null;
+  var on=tab==='leads'&&!!s&&!!se&&se.value==='fechado';
+  w.style.display=on?'':'none';
+  if(!on)return;
+  w.querySelector('.rcvalbox').innerHTML=s.etapa==='fechado'?rcValidaHTML(s):
+    '<div class="rcval"><span>Salve a ficha como fechado. Depois a gestão valida a matrícula aqui.</span></div>';
+}
+async function rcValidar(btn,on){
+  if(!on&&!btn.classList.contains('confirm')){btn.classList.add('confirm');btn.textContent='Toque de novo para desfazer';return;}
+  var s=(DATA.leads||[]).find(function(x){return x.id===editing;});if(!s)return;
+  btn.disabled=true;btn.textContent='Salvando…';
+  try{
+    var r=await mtRpc('matricula_validar',{p_lead:s.id,p_validar:on});
+    s.matricula_validada_em=r&&r.validada_em||null;
+    s.matricula_validada_por=on?(meuUser()||{}).id||null:null;
+    toast(on?'Matrícula validada':'Validação desfeita');
+    rcSyncValida();
+  }catch(e){
+    btn.disabled=false;
+    var m=String(e&&e.message||e);
+    toast(m.indexOf('lead_nao_fechado')>-1?'Só dá para validar lead salvo como fechado.':rcErroMsg(e));
+    rcSyncValida();
+  }
+}
+
 var MTST={pendente:'Pendente',realizada:'Rematriculado',nao_renova:'N\u00e3o vai renovar',trancou:'Trancou',negociacao:'Em negocia\u00e7\u00e3o'};
 var MTIND={matricula:'Matr\u00edcula',rema_contratual:'Rema contratual',rema_total:'Rema total'};
 var MTQUEM={matricula:'comercial',rema_contratual:'secretaria',rema_total:'pedag\u00f3gico'};
