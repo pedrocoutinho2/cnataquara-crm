@@ -7537,7 +7537,7 @@ $('aok').onclick=closeAlerts;
 $('aov').onclick=function(e){if(e.target===$('aov'))closeAlerts();};
 
 /* ================= Papeis e permissoes por modulo ================= */
-var PAPEIS=[['secretaria','Secretaria'],['comercial','Comercial'],['pedagogico','Pedag\u00f3gico'],['coordenacao','Coordena\u00e7\u00e3o'],['social_media','Social Media'],['admin','Admin']];
+var PAPEIS=[['secretaria','Secretaria'],['comercial','Comercial'],['pedagogico','Pedag\u00f3gico'],['coordenacao','Coordena\u00e7\u00e3o'],['social_media','Social Media'],['observador','Observador (s\u00f3 leitura)'],['admin','Admin']];
 var PERMNIVEIS=[['nenhum','Sem acesso'],['ver','Ver'],['editar','Editar'],['total','Total']];
 var NIVORD={nenhum:0,ver:1,editar:2,total:3};
 var MODULOS=[];
@@ -15157,13 +15157,17 @@ function tnEmailAgenda(nome){
   return (u.email_agenda||u.email||'').trim();
 }
 
-/* quem precisa saber que entrou teste na agenda */
-function tnAvisados(aplicador){
+/* quem precisa saber que entrou teste na agenda (decisao do Pedro, 03/12/2026):
+   quem aplica, quem marcou e a coordenacao da unidade. Papel observador
+   (so leitura, ex.: gestao da rede) nao entra. */
+function tnAvisados(aplicador,quemMarcou){
   var l=[];
-  if(aplicador)l.push(aplicador);
+  function add(n){if(n&&l.indexOf(n)<0)l.push(n);}
+  add(aplicador);
+  add(quemMarcou);
   (USERS||[]).forEach(function(u){
     if(u.ativo===false)return;
-    if(u.papel==='pedagogico'||u.papel==='coordenacao'){if(l.indexOf(u.nome)<0)l.push(u.nome);}
+    if(u.papel==='coordenacao')add(u.nome);
   });
   return l;
 }
@@ -15614,7 +15618,7 @@ async function tnEspelharAgenda(ag){
     if(!AGD.cfg){try{var cf0=await api('/crm_agenda_config?select=*&limit=1');AGD.cfg=(cf0&&cf0[0])||null;}catch(e){}}
     var body={titulo:'Teste de n\u00edvel \u00b7 '+(ag.nome_aluno||'aluno'),descricao:desc,categoria_id:cat,
       data:ag.data,hora_inicio:ag.hora_inicio,hora_fim:ag.hora_fim,responsavel:ag.aplicador,
-      participantes:tnAvisados(ag.aplicador),lembrete_min:60,
+      participantes:tnAvisados(ag.aplicador,ag.criado_por||currentUser),lembrete_min:60,
       /* quem aplica entra como convidado em TODO teste, presencial ou online:
          o convite tem que cair na agenda pessoal dela, nao so no calendario da unidade */
       /* tn_convidados da unidade (ex.: Pedro) recebe todo teste, para acompanhar */

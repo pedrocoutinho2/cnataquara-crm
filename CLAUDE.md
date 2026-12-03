@@ -651,3 +651,14 @@ duelo entre escolas (`duelo_escolas`, placar + acumulado diário em SVG) e "cada
   CNA Race nem no rodízio do WhatsApp (que olham papel `comercial` ou `consultor`). Erickson (Taquara)
   foi movido para ele (`sql/20261202200600_erickson_social_media_taquara.sql`).
   Teste: `qa/matriculas-mes.test.mjs`.
+
+## Papel Observador e avisos do teste de nível (03/12/2026)
+
+- Papel **`observador`** ("Observador (só leitura)", `20261203030115_papel_observador`): `ver` em todos os
+  módulos, `nenhum` em `fila`. Para quem acompanha o sistema sem função operacional (gestão da rede).
+  Não entra em nenhuma lista operacional (avisos de teste, aplicadores, rodízio, Race). Gabriel Moreira e
+  Lucas Oliveira saíram de `coordenacao` para ele nas três unidades (`20261203030131_*`).
+  Não está em `crm_wa_ve_tudo`: observador não vê as conversas dos outros, porque ve_tudo também libera
+  transferir e distribuir.
+- `tnAvisados(aplicador, quemMarcou)`: participantes do evento do teste (sino + linha "Equipe") =
+  quem aplica + quem marcou + coordenação da unidade. Pedagógico deixou de entrar automaticamente.
