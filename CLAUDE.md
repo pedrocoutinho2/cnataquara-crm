@@ -24,9 +24,36 @@ GitHub Pages. Sem build, sem framework, sem `package.json`.
 
 ## Arquitetura
 
-Monólito de arquivo único. `index.html` com ~13.900 linhas, **um único bloco
-`<script>`** e dois blocos `<style>`. HTML, CSS e JS vanilla inline.
-CSS novo entra só dentro do `<style>` principal.
+Monólito de arquivo único. `index.html` com ~17.300 linhas, **dois blocos
+`<script>`** e dois blocos `<style>`. HTML, CSS e JS vanilla inline. O
+primeiro `<script>`, no `<head>`, só aplica o tema antes de pintar (ver Tema
+claro/escuro); toda a aplicação está no segundo. CSS novo entra só dentro do
+`<style>` principal.
+
+### Tema claro/escuro (desde 04/12/2026)
+
+- Botão `#temaBtn` no cabeçalho. Preferência por navegador em
+  `localStorage.crm_tema` (`light` | `dark`); sem escolha salva, segue o
+  sistema operacional. Atributo `data-theme` no `<html>`.
+- O bloco CNA-DS do `:root` não muda. Os tokens escuros ficam em
+  `html[data-theme="dark"]`, dentro de `@media screen` (impressão sai clara).
+- **Fundo sólido com texto branco usa token `*Solid`**: `--blueSolid`,
+  `--redSolid`, `--redDarkSolid`, `--okSolid`, `--warnSolid`, `--graySolid`,
+  `--solid` (no lugar de `--ink` como fundo). `--blue`, `--red` etc. são cor
+  de texto e borda; no escuro ficam mais claros e branco em cima deles não
+  passa contraste.
+- Texto branco sobre cor é `var(--onColor)`, nunca `var(--white)` (no escuro
+  `--white` é o fundo do card).
+- Hex fixo em CSS novo quebra o tema escuro. Cor de gráfico passada como
+  atributo SVG (`fill`/`stroke`) com `#19408B`, `#A30E2A` ou `#EDEDF1` é
+  corrigida por seletor de atributo no bloco escuro; cor nova de série precisa
+  ser legível nos dois fundos.
+- Cores de série dos gráficos, legendas, ranking e régua de metas continuam
+  como dado no JS. No escuro, o CSS troca as escuras demais por uma versão
+  clara (mapa `SERIE`/`FAIXA` no patch), igual no gráfico e na legenda. Cor
+  nova de série: incluir no mapa se tiver contraste < 3:1 sobre `#1B1E25`.
+- Logo da franquia não é recolorido: no escuro ganha selo branco.
+- Patch de origem e critérios: `qa/patch-tema-escuro.py`.
 
 Arquivos do repo: `CLAUDE.md`, `CNAME`, `index.html`, `sql/`, `supabase/`,
 `apps-script/` e `qa/`.
