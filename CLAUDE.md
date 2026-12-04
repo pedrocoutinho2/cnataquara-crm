@@ -689,3 +689,21 @@ duelo entre escolas (`duelo_escolas`, placar + acumulado diário em SVG) e "cada
   transferir e distribuir.
 - `tnAvisados(aplicador, quemMarcou)`: participantes do evento do teste (sino + linha "Equipe") =
   quem aplica + quem marcou + coordenação da unidade. Pedagógico deixou de entrar automaticamente.
+
+## Formatação de texto (04/12/2026)
+
+Dois mecanismos, conforme o destino do texto. Patch: `qa/patch-formatacao-texto.py`. Teste:
+`qa/formatacao-texto.test.mjs`.
+
+- **Campo que vai para o banco como HTML** (ficha, demandas, ações, avisos, FAQ, agenda...): editor rico
+  (`rtUp`, bloco "Texto rico nos campos longos"). Ganhou tachado e os atalhos do WhatsApp ao digitar
+  (`rtAtalho`): `*x*` negrito, `_x_` itálico, `~x~` tachado, `- `/`* `/`1. ` no início da linha abre lista.
+  O atalho usa um zero-width (`​`) para o cursor sair do negrito; `grava()` tira antes de salvar.
+- **Campo que vira WhatsApp ou texto puro** (`MKIDS`: `watxt`, `wantxt`, `wanted`, `waedtxt`, `wrcorpo`,
+  `wanovotxt`, `c_txt`, `c_tpl`, `ata_txt`; templates `ft*`; classe `nort`): barra de marcação (`mkUp`) que
+  escreve a marcação do próprio WhatsApp no textarea (`*`, `_`, `~`, ```` ``` ````, `- `, `1. `, `> `).
+  Ctrl/Cmd+B, Ctrl/Cmd+I, Ctrl/Cmd+Shift+X. O valor continua texto puro. No compositor e na nota interna a
+  barra fica na linha das abas (`.wamodo`). HTML nunca entra nesses campos.
+- **Exibição**: `waFmt(textoCru)` escapa e converte a marcação (mensagens, notas, "Ata completa"; aceita
+  `**x**` também). `waSemMarca` tira marcadores na prévia da lista. `waNegrito` ficou só por compatibilidade.
+- Fora de propósito: `imp_txt` (importação colada) e `rev_dec`/`rev_pend` (uma linha = um item).
