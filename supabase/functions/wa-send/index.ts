@@ -1,4 +1,4 @@
-// wa-send v9 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
+// wa-send v10 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md (W2). Dívida nº 3 fechada aqui:
 //   - exige o token de sessão do CRM (crm_wa_sessao, nível 2 em 'conversas'); a chave anon sozinha não envia
 //   - conversa e conta sempre da unidade da sessão; número avulso usa o número principal da unidade (v5)
@@ -29,6 +29,8 @@
 //   (crm_wa_figurinhas, RPC crm_wa_figurinhas_listar); { acao: 'figurinha', conversa_id, base64, mime } manda imagem nova
 //   (webp ou png, até 1 MB; a Evolution converte para webp). Só Evolution. Figurinha não leva assinatura (não tem legenda).
 //   Grava tipo 'sticker' como pendente, guarda cópia no caminho da própria mensagem e soma usos na biblioteca.
+// v10 (02/12/2026): delegação (crm_wa_delegacoes, RPC crm_wa_atende_por). O delegado responde as conversas cujo dono
+//   é o titular e pode escolher 'eu' ou 'consultor' (assina com o nome do titular). 'nenhum' continua só para admin.
 // Transporte por conta: 'cloud' (Meta Cloud API, janela de 24h e template) ou 'evolution' (sessão por QR).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -316,14 +318,15 @@ Deno.serve(async (req) => {
     return json({ erro: m, detalhe: m === 'sem_permissao' ? 'Seu acesso a Conversas não permite enviar.' : 'Sessão expirada. Entre de novo.' }, m === 'sem_permissao' ? 403 : 401);
   }
   const unidade: string = s.unidade;
-  // v8: modo da assinatura; fora de 'eu' só para admin da unidade
+  // v8: modo da assinatura; fora de 'eu' só para admin da unidade (v10: delegado pode 'consultor', conferido depois)
   let modo = b.assinar === false ? 'nenhum' : String(b.assinatura ?? 'eu');
   if (!['eu', 'consultor', 'nenhum'].includes(modo)) modo = 'eu';
+  let admin = false;
   if (modo !== 'eu') {
     const { data: adm } = await db.from('crm_usuario_unidades').select('usuario_id')
       .eq('usuario_id', s.usuario_id).eq('unidade', unidade).eq('ativo', true)
       .or('admin.eq.true,papel.eq.admin').limit(1).maybeSingle();
-    if (!adm) modo = 'eu';
+    admin = !!adm;
   }
   s.modoAss = modo;
 
@@ -359,13 +362,18 @@ Deno.serve(async (req) => {
       return json({ erro: 'informe conversa_id ou wa_id' }, 400);
     }
     if (!conta) return json({ erro: 'conta_de_outra_unidade' }, 404);
-    // multiagente: conversa de outro consultor só a gestão ou quem acompanha responde
+    // multiagente: conversa de outro consultor só a gestão, quem acompanha ou o delegado do dono (v10) responde
+    let delegado = false;
     if (conversa!.atendente_id && conversa!.atendente_id !== s.usuario_id) {
-      const { data: seg } = await db.from('crm_wa_seguidores').select('usuario_id')
+      const { data: dg } = await db.rpc('crm_wa_atende_por', { p_usuario: s.usuario_id, p_titular: conversa!.atendente_id, p_unidade: unidade });
+      delegado = dg === true;
+      const { data: seg } = delegado ? { data: true } : await db.from('crm_wa_seguidores').select('usuario_id')
         .eq('conversa_id', conversa!.id).eq('usuario_id', s.usuario_id).maybeSingle();
       const { data: vt } = seg ? { data: true } : await db.rpc('crm_wa_ve_tudo', { p_usuario: s.usuario_id, p_unidade: unidade });
       if (!vt) return json({ erro: 'conversa_de_outro_agente', detalhe: 'Esta conversa é de outro consultor.' }, 403);
     }
+    // v10: quem não é admin só escolhe 'consultor', e só como delegado do dono desta conversa
+    if (!admin && !(s.modoAss === 'consultor' && delegado)) s.modoAss = 'eu';
     if (!conta.ativa) return json({ erro: 'conta_inativa', detalhe: 'Este número está desativado no CRM.' }, 409);
 
     // 2. opt-out
