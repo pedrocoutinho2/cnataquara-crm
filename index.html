@@ -5575,8 +5575,14 @@ function waAssDono(sel){
   const eu=WA.eu&&WA.eu.usuario_id;
   return sel&&sel.atendente_id&&sel.atendente_id!==eu?String(sel.atendente_nome||'').trim().split(/\s+/)[0]:'';
 }
+/* quem escolhe a assinatura: admin (eu, consultor, sem nome) e coordenação (eu, consultor). 07/12/2026 */
+function waAssPode(){
+  if(isAdmin())return true;
+  const u=USERS.find(function(x){return x.nome===currentUser;});
+  return !!(u&&u.papel==='coordenacao');
+}
 function waAssModo(){
-  if(!isAdmin())return 'eu';
+  if(!waAssPode())return 'eu';
   const sel=WA.conversas.find(function(x){return x.id===WA.sel;});
   return WA.assModo||(waAssDono(sel)?'consultor':'eu');
 }
@@ -5585,7 +5591,7 @@ function waAssSelect(sel){
   const m=WA.assModo||(dono?'consultor':'eu');
   const ops=[['eu','Com meu nome']];
   if(dono)ops.push(['consultor','Nome do consultor ('+dono+')']);
-  ops.push(['nenhum','Sem nome']);
+  if(isAdmin())ops.push(['nenhum','Sem nome']);
   const v=ops.some(function(o){return o[0]===m;})?m:'eu';
   return '<select class="waass'+(v==='nenhum'?' off':'')+'" id="waass" aria-label="Assinatura da mensagem" title="Nome que vai na frente das próximas mensagens desta conversa">'
     +ops.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';
@@ -5715,7 +5721,7 @@ function renderThread(sel){
   h+='<div class="wamodo">'
     +(podeResp?'<button data-modo="msg"'+(WA.modo==='msg'?' class="on"':'')+'>Responder ao contato</button>':'')
     +'<button class="nt'+(WA.modo==='nota'?' on':'')+'" data-modo="nota" title="Só a equipe vê. Use @ para chamar alguém.">&#128274; Nota interna</button>'
-    +(podeResp&&WA.modo!=='nota'&&isAdmin()?waAssSelect(sel):'')
+    +(podeResp&&WA.modo!=='nota'&&waAssPode()?waAssSelect(sel):'')
     +'</div>';
   if(WA.modo==='nota'){
     h+='<div class="wacomp nota">'
@@ -6753,14 +6759,12 @@ async function waLeadDaConversa(conversaId,num,nome,responsavel){
     if(ex&&ex[0])leadId=ex[0].id;
   }
   if(!leadId){
-    /* conversa aberta sem mensagem (07/12/2026): ninguém falou com o contato ainda, então o lead
-       nasce na primeira etapa, sem último contato, com próximo atendimento em 10 min (regra 7) */
+    /* decisão do Pedro (07/12/2026): mesmo aberta sem mensagem, o lead nasce como contatado
+       (contato_feito), próximo atendimento no dia útil seguinte às 10h, como antes */
     const stg=CFG.leads.stages;
-    const et=stg[0].id;
+    const et=(stg.find(function(x){return x.id==='contato_feito';})||stg[0]).id;
     const fmt=waFmtNum(num);
-    const d=new Date(Date.now()+10*60000);
-    const dia=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const hora=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    const dia=waProxDiaUtil(),hora='10:00';
     const r=await api('/crm_leads',{method:'POST',body:JSON.stringify({
       nome:nome||('WhatsApp '+fmt),
       nome_auto:!nome,

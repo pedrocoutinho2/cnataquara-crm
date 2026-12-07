@@ -36,6 +36,8 @@
 //   Se já existe conversa com o número na unidade, devolve a existente sem trocar o dono.
 //   { responder_a: <id da crm_wa_mensagens> } no envio de texto cita a mensagem (Evolution: quoted; Cloud: context)
 //   e grava responde_a com o wa_message_id citado.
+//   Assinatura 'consultor' (nome do dono da conversa) liberada também para a COORDENAÇÃO da unidade;
+//   'nenhum' continua só para admin.
 // Transporte por conta: 'cloud' (Meta Cloud API, janela de 24h e template) ou 'evolution' (sessão por QR).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -363,11 +365,12 @@ Deno.serve(async (req) => {
   let modo = b.assinar === false ? 'nenhum' : String(b.assinatura ?? 'eu');
   if (!['eu', 'consultor', 'nenhum'].includes(modo)) modo = 'eu';
   let admin = false;
+  let coord = false;
   if (modo !== 'eu') {
-    const { data: adm } = await db.from('crm_usuario_unidades').select('usuario_id')
-      .eq('usuario_id', s.usuario_id).eq('unidade', unidade).eq('ativo', true)
-      .or('admin.eq.true,papel.eq.admin').limit(1).maybeSingle();
-    admin = !!adm;
+    const { data: vs } = await db.from('crm_usuario_unidades').select('admin, papel')
+      .eq('usuario_id', s.usuario_id).eq('unidade', unidade).eq('ativo', true);
+    admin = (vs ?? []).some((v: J) => v.admin === true || v.papel === 'admin');
+    coord = (vs ?? []).some((v: J) => v.papel === 'coordenacao');
   }
   s.modoAss = modo;
 
@@ -415,7 +418,7 @@ Deno.serve(async (req) => {
       if (!vt) return json({ erro: 'conversa_de_outro_agente', detalhe: 'Esta conversa é de outro consultor.' }, 403);
     }
     // v10: quem não é admin só escolhe 'consultor', e só como delegado do dono desta conversa
-    if (!admin && !(s.modoAss === 'consultor' && delegado)) s.modoAss = 'eu';
+    if (!admin && !(s.modoAss === 'consultor' && (delegado || coord))) s.modoAss = 'eu';
     if (!conta.ativa) return json({ erro: 'conta_inativa', detalhe: 'Este número está desativado no CRM.' }, 409);
 
     // 2. opt-out
