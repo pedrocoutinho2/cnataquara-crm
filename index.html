@@ -1360,6 +1360,21 @@ body.waFull .stats{display:none}
 .wam:has(.wareac){margin-bottom:10px}
 .wamact{position:absolute;top:2px;right:2px;width:22px;height:22px;border:none;border-radius:50%;background:rgba(255,255,255,.85);color:var(--gray);font-size:13px;line-height:1;cursor:pointer;opacity:0;transition:opacity .12s}
 .wam:hover .wamact,.wamact:focus{opacity:1}
+.wamresp,.wamed{position:absolute;top:2px;width:22px;height:22px;border:none;border-radius:50%;background:rgba(255,255,255,.85);color:var(--gray);font-size:12px;line-height:1;cursor:pointer;opacity:0;transition:opacity .12s}
+.wamresp{right:26px}.wamed{right:50px}
+.wam:hover .wamresp,.wam:hover .wamed,.wamresp:focus,.wamed:focus{opacity:1}
+@media (hover:none){.wamresp,.wamed{opacity:.75}}
+.waq{border-left:3px solid var(--blue);background:rgba(0,0,0,.05);border-radius:6px;padding:4px 8px;margin:0 0 4px;font-size:12px;cursor:pointer;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;white-space:pre-wrap}
+.waq b{display:block;font-size:11px;color:var(--blue)}
+.wam.sai .waq{border-left-color:var(--red)}
+.wam.realce{outline:2px solid var(--blue);outline-offset:2px}
+.wacit{display:flex;align-items:flex-start;gap:8px;padding:8px 14px 0;background:var(--white);border-top:1px solid var(--line);flex:none}
+.wacit .q{flex:1;min-width:0;border-left:3px solid var(--blue);background:var(--surface);border-radius:6px;padding:5px 9px;font-size:12px;white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wacit .q b{display:block;font-size:11px;color:var(--blue)}
+.wacit.ed .q{border-left-color:var(--warn,var(--red))}
+.wacit.ed .q b{color:var(--gray)}
+.wacit button{border:0;background:none;color:var(--gray);font-size:18px;line-height:1;cursor:pointer;padding:2px 4px}
+.wacit+.wacomp{border-top:none}
 @media (hover:none){.wamact{opacity:.75}.wam:has(.wamact){padding-right:26px}}
 .wareacs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .wareacb{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--white);font-size:22px;cursor:pointer}
@@ -5675,6 +5690,9 @@ function renderThread(sel){
     const sai=m.direcao==='saida';
     h+='<div class="wam '+(sai?'sai':'ent')+(m.status==='falhou'?' falhou':'')+(m.apagada?' apag':'')+'" data-m="'+esc(m.id)+'">';
     if(waPodeAgir(sel,m))h+='<button class="wamact" data-mact="'+esc(m.id)+'" aria-label="Ações da mensagem">&#8964;</button>';
+    if(waPodeCitar(sel,m))h+='<button class="wamresp" data-mresp="'+esc(m.id)+'" title="Responder esta mensagem" aria-label="Responder esta mensagem">&#8617;</button>';
+    if(waPodeEditarMsg(sel,m))h+='<button class="wamed" data-med="'+esc(m.id)+'" title="Editar mensagem" aria-label="Editar mensagem">&#9998;</button>';
+    if(m.responde_a)h+=waCitadaHTML(m.responde_a);
     if(sai&&m.autor_id&&vt)h+='<div class="aut">'+esc(waAgNome(m.autor_id)||'')+'</div>';
     if(m.midia_path)h+=waMidiaHTML(m);
     if(m.texto||!m.midia_path)h+='<div class="tx">'+(m.texto?waFmt(m.texto):esc('['+m.tipo+']'))+'</div>';
@@ -5706,6 +5724,7 @@ function renderThread(sel){
   }else if(!podeResp){
     h+='<div class="wafechada">Você pode ler esta conversa, mas não responder por ela.</div>';
   }else if(j.aberta){
+    h+=waCitBarra(sel);
     h+='<div class="wacomp">'
       +'<div class="warespwrap"><button class="warespbtn" id="warespbtn" title="Mensagens salvas (ou digite / no início)">&#9889;</button><div class="waresppop" id="waresppop"></div></div>'
       +(j.evo?'<button class="warespbtn waclip" id="waclip" title="Enviar foto, vídeo ou documento">&#128206;</button><input type="file" id="wafile" hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt">':'')
@@ -5819,6 +5838,10 @@ function waLigar(){
   const nm=$('wanome');if(nm)nm.onclick=waNomeModal;
   const sas=$('wasairseg');if(sas)sas.onclick=function(){waSeguir(WA.sel,WA.eu.usuario_id,false);};
   document.querySelectorAll('[data-mact]').forEach(function(b){b.onclick=function(e){e.stopPropagation();waMsgAcoes(b.dataset.mact);};});
+  document.querySelectorAll('[data-mresp]').forEach(function(b){b.onclick=function(e){e.stopPropagation();waCitar(b.dataset.mresp,false);};});
+  document.querySelectorAll('[data-med]').forEach(function(b){b.onclick=function(e){e.stopPropagation();waCitar(b.dataset.med,true);};});
+  document.querySelectorAll('[data-qid]').forEach(function(q){q.onclick=function(e){e.stopPropagation();waIrMsg(q.dataset.qid);};});
+  const citx=$('wacitx');if(citx)citx.onclick=function(){waCitLimpar(true);};
   const clip=$('waclip'),fl=$('wafile');
   if(clip&&fl){clip.onclick=function(){fl.value='';fl.click();};fl.onchange=function(){if(fl.files&&fl.files[0])waArquivo(fl.files[0]);};}
   const mic=$('wamic');if(mic)mic.onclick=waGravar;
@@ -5888,6 +5911,7 @@ function waLigar(){
     txt.onkeydown=function(e){
       if(WA.respAberto&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();waRespMover(e.key==='ArrowDown'?1:-1);return;}
       if(WA.respAberto&&e.key==='Escape'){waRespFechar();return;}
+      if(e.key==='Escape'&&waCitAtual()){e.preventDefault();waCitLimpar(true);return;}
       if(e.key==='Enter'&&!e.shiftKey){
         e.preventDefault();
         if(WA.respAberto&&WA.respLista.length){waRespUsar(WA.respLista[WA.respIdx].id);return;}
@@ -6425,14 +6449,25 @@ function waRespGerenciar(){
   document.querySelectorAll('[data-wred]').forEach(function(el){el.onclick=function(){waRespEditar(el.dataset.wred);};});
 }
 
+/* O polling de 10 s redesenha a conversa e recria o #watxt copiando o que está escrito.
+   Por isso o campo é limpo ANTES do envio (sempre pelo id, nunca por referência guardada)
+   e o texto volta para o campo só se o envio falhar e ninguém tiver digitado outra coisa (07/12/2026). */
+function waTxtPor(v){
+  const t=$('watxt');if(!t)return;
+  t.value=v;t.style.height='auto';if(v)t.style.height=Math.min(160,t.scrollHeight)+'px';
+}
 async function waEnviar(template){
   if(WA.enviando)return;
   const c=WA.conversas.find(function(x){return x.id===WA.sel;});
   if(!c)return;
   const txt=$('watxt');
-  const corpo=txt?txt.value.trim():'';
+  const bruto=txt?txt.value:'';
+  const corpo=bruto.trim();
   if(!template&&!corpo)return;
+  const cit=template?null:waCitAtual();
+  if(cit&&cit.edit){waEditarEnviar(c,cit,corpo,bruto);return;}
   WA.enviando=true;
+  if(!template){waTxtPor('');waCitLimpar(false);}
   const btn=$('wasend')||$('wasendtpl');
   if(btn){btn.disabled=true;btn.textContent='Enviando...';}
   try{
@@ -6440,18 +6475,99 @@ async function waEnviar(template){
       conversa_id:c.id,
       texto:template?null:corpo,
       template:template||null,
+      responder_a:cit?cit.id:null,
       assinatura:waAssModo()
     });
-    if(txt)txt.value='';
+    WA.scFim=true;
     await waCarregar();
   }catch(e){
+    if(!template&&WA.sel===c.id){
+      const t=$('watxt');if(t&&!t.value.trim())waTxtPor(bruto);
+      if(cit&&!waCitAtual())WA.cit=cit;
+    }
     if(e.codigo==='janela_fechada')toast('A janela de 24 horas fechou. Use um template.');
     else if(e.codigo==='conversa_de_outro_agente')toast('Esta conversa é de outro consultor.');
+    else if(e.codigo==='citacao_invalida')toast('A mensagem citada ainda não foi confirmada pelo WhatsApp. Tente em instantes.');
     else toast(waErro(e,'Não foi possível enviar: '+(e.message||e)));
     await waCarregar();
   }finally{
     WA.enviando=false;
+    const b2=$('wasend');if(b2){b2.disabled=false;b2.innerHTML='<span class="lb">Enviar</span><span class="ic">&#10148;</span>';}
   }
+}
+
+/* ---- responder mensagem específica e editar pelo compositor (07/12/2026) ----
+   WA.cit = {conv, id, edit}. Responder cita a mensagem (wa-send v11, responder_a).
+   Editar põe o texto da mensagem no compositor, sem a assinatura "*Nome*:" (o servidor
+   mantém a assinatura da original). Editar só mensagem de texto da escola, até 15 min (limite do WhatsApp). */
+WA.cit=null;
+function waCitAtual(){return WA.cit&&WA.cit.conv===WA.sel?WA.cit:null;}
+function waPodeCitar(c,m){return !!(c&&m&&waPodeResp(c)&&m.wa_message_id&&!m.apagada&&m.status!=='falhou');}
+function waPodeEditarMsg(c,m){
+  if(!waPodeAgir(c,m)||m.direcao!=='saida'||m.tipo!=='texto')return false;
+  return Date.now()-new Date(m.wa_timestamp||m.created_at).getTime()<15*60000;
+}
+function waSemAss(t){return String(t||'').replace(/^\*[^*\n]+\*:?\s*/,'');}
+function waTrecho(m){
+  if(!m)return '';
+  if(m.texto)return String(m.texto).slice(0,300);
+  return {imagem:'📷 Foto',video:'🎥 Vídeo',audio:'🎤 Áudio',documento:'📄 '+(m.midia_nome||'Documento'),sticker:'Figurinha'}[m.tipo]||('['+(m.tipo||'mensagem')+']');
+}
+function waCitQuem(m){
+  if(!m)return '';
+  if(m.direcao!=='saida'){const c=WA.conversas.find(function(x){return x.id===WA.sel;});return (c&&(c.lead&&c.lead.nome||c.nome_perfil))||'Contato';}
+  return (m.autor_id&&waAgNome(m.autor_id))||'Você';
+}
+function waCitadaHTML(waid){
+  const q=WA.msgs.find(function(x){return x.wa_message_id===waid;});
+  if(!q)return '<div class="waq"><b>Mensagem citada</b>não está carregada nesta conversa</div>';
+  return '<div class="waq" data-qid="'+esc(q.id)+'" title="Ir para a mensagem"><b>'+esc(waCitQuem(q))+'</b>'+waFmt(waTrecho(q))+'</div>';
+}
+function waCitBarra(sel){
+  const cit=waCitAtual();if(!cit||!sel)return '';
+  const m=WA.msgs.find(function(x){return x.id===cit.id;});
+  if(!m)return '';
+  return '<div class="wacit'+(cit.edit?' ed':'')+'"><div class="q"><b>'+(cit.edit?'Editando mensagem':'Respondendo a '+esc(waCitQuem(m)))+'</b>'
+    +waFmt(cit.edit?waSemAss(m.texto):waTrecho(m))+'</div><button id="wacitx" title="Cancelar (Esc)" aria-label="Cancelar">&times;</button></div>';
+}
+function waCitar(id,edit){
+  const m=WA.msgs.find(function(x){return x.id===id;});if(!m)return;
+  const ant=waCitAtual();
+  WA.modo='msg';
+  WA.cit={conv:WA.sel,id:id,edit:!!edit};
+  WA.html='';renderConversas();
+  if(edit)waTxtPor(waSemAss(m.texto));
+  else if(ant&&ant.edit)waTxtPor('');
+  const t=$('watxt');if(t){t.focus();try{t.setSelectionRange(t.value.length,t.value.length);}catch(_){}}
+}
+function waCitLimpar(redesenha){
+  const era=waCitAtual();
+  WA.cit=null;
+  if(!redesenha)return;
+  if(era&&era.edit)waTxtPor('');
+  WA.html='';renderConversas();
+  const t=$('watxt');if(t)t.focus();
+}
+function waIrMsg(id){
+  const el=document.querySelector('.wam[data-m="'+id+'"]');if(!el)return;
+  el.scrollIntoView({block:'center',behavior:'smooth'});
+  el.classList.add('realce');setTimeout(function(){el.classList.remove('realce');},1600);
+}
+async function waEditarEnviar(c,cit,corpo,bruto){
+  const m=WA.msgs.find(function(x){return x.id===cit.id;});
+  if(!m){waCitLimpar(true);return;}
+  if(corpo===waSemAss(m.texto).trim()){waCitLimpar(true);return;}
+  WA.enviando=true;
+  waTxtPor('');WA.cit=null;
+  try{
+    await waFn('wa-send',{acao:'editar',mensagem_id:cit.id,texto:corpo});
+    toast('Mensagem editada.');
+    await waMsgs(c.id);WA.html='';renderConversas();
+  }catch(e){
+    if(WA.sel===c.id){const t=$('watxt');if(t&&!t.value.trim())waTxtPor(bruto);if(!waCitAtual())WA.cit=cit;}
+    toast(waErro(e,'Não foi possível editar: '+(e.message||e)));
+    WA.html='';renderConversas();
+  }finally{WA.enviando=false;}
 }
 
 /* mídia carrega sozinha ao aparecer na tela; URL assinada (1 h) fica em cache por mensagem,
@@ -6625,7 +6741,7 @@ function waProxDiaUtil(){
   if(d.getDay()===0)d.setDate(d.getDate()+1);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
-async function waLeadDaConversa(conversaId,num,nome){
+async function waLeadDaConversa(conversaId,num,nome,responsavel){
   /* garante a ficha no funil. Devolve {lead_id, criado} ou null se não deu */
   await waCarregar(false);
   const c=WA.conversas.find(function(x){return x.id===conversaId;});
@@ -6637,18 +6753,23 @@ async function waLeadDaConversa(conversaId,num,nome){
     if(ex&&ex[0])leadId=ex[0].id;
   }
   if(!leadId){
+    /* conversa aberta sem mensagem (07/12/2026): ninguém falou com o contato ainda, então o lead
+       nasce na primeira etapa, sem último contato, com próximo atendimento em 10 min (regra 7) */
     const stg=CFG.leads.stages;
-    const et=(stg.find(function(x){return x.id==='contato_feito';})||stg[0]).id;
+    const et=stg[0].id;
     const fmt=waFmtNum(num);
+    const d=new Date(Date.now()+10*60000);
+    const dia=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const hora=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
     const r=await api('/crm_leads',{method:'POST',body:JSON.stringify({
       nome:nome||('WhatsApp '+fmt),
       nome_auto:!nome,
       whatsapp:fmt,
       etapa:et,
       origem:'WhatsApp',
-      responsavel:currentUser,
-      proximo_atendimento:waProxDiaUtil(),
-      proximo_atendimento_hora:'10:00',
+      responsavel:responsavel||currentUser,
+      proximo_atendimento:dia,
+      proximo_atendimento_hora:hora,
       proximo_canal:'whatsapp'
     })});
     leadId=r&&r[0]&&r[0].id;criado=!!leadId;
@@ -6659,73 +6780,100 @@ async function waLeadDaConversa(conversaId,num,nome){
   return {lead_id:leadId,criado:criado};
 }
 function waNovaConversa(o){
+  /* 07/12/2026: abre a conversa SEM mensagem (wa-send v11, acao 'abrir') e a pessoa escreve
+     depois, no compositor. A gestão escolhe o consultor responsável; o consultor abre para si.
+     Sai pelo número principal da unidade (decisão de 25/11/2026). */
   o=o||{};
   const contas=WA.contas.filter(function(c){return c.ativa!==false;});
   if(!contas.length){toast('Nenhum número de WhatsApp ativo nesta unidade.');return;}
-  const lead=o.lead&&(DATA.leads||[]).find(function(x){return x.id===o.lead;});
-  const fixo=!!o.numero;
-  const sub=fixo?((lead?lead.nome+' · ':'')+waFmtNum(o.numero)):'A conversa fica com você';
-  let body='';
-  if(fixo){
-    body+='<div class="mut" style="margin-bottom:8px">Ainda não há conversa com este número no CRM. Escreva a primeira mensagem: ela sai pelo número da unidade e a conversa fica com você.</div>';
-  }else{
-    body+='<div class="f"><label>WhatsApp *</label><input id="wanovonum" inputmode="tel" placeholder="(21) 99999-9999" maxlength="20"></div>'
-      +'<div class="f"><label>Nome</label><input id="wanovonome" maxlength="120" placeholder="Opcional"></div>'
-      +'<div class="mut" id="wanovoaviso" style="margin:-2px 0 8px;min-height:16px">Sem ficha no funil, o lead é criado no envio.</div>';
-  }
-  /* conversa nova sai sempre pelo número principal (crm_wa_contas.principal, decisão de 25/11/2026);
-     os outros números só continuam conversas já existentes. Quem escolhe é o wa-send v5. */
   const princ=contas.find(function(c){return c.principal;})||(contas.length===1?contas[0]:null);
   if(!princ){toast('Esta unidade não tem número principal para começar conversa.');return;}
+  const lead=o.lead&&(DATA.leads||[]).find(function(x){return x.id===o.lead;});
+  const fixo=!!o.numero;
+  const eu=WA.eu&&WA.eu.usuario_id;
+  const gestao=waVeTudo()&&WA.agentes.length>0;
+  /* sugestão de dono: responsável do lead (pelo nome), senão quem está abrindo */
+  let sug='';
+  if(lead&&lead.responsavel){const a=WA.agentes.find(function(x){return x.nome===lead.responsavel;});if(a)sug=a.usuario_id;}
+  if(!sug&&WA.agentes.some(function(x){return x.usuario_id===eu;}))sug=eu;
+  const sub=fixo?((lead?lead.nome+' · ':'')+waFmtNum(o.numero)):'';
+  let body='';
+  if(fixo)body+='<div class="mut" style="margin-bottom:8px">Ainda não há conversa com este número no CRM.</div>';
+  else body+='<div class="f"><label>WhatsApp *</label><input id="wanovonum" inputmode="tel" placeholder="(21) 99999-9999" maxlength="20"></div>'
+      +'<div class="f"><label>Nome</label><input id="wanovonome" maxlength="120" placeholder="Opcional"></div>';
+  if(gestao){
+    body+='<div class="f"><label>Consultor responsável *</label><select id="wanovoag"><option value="">Escolha</option>'
+      +WA.agentes.map(function(a){return '<option value="'+esc(a.usuario_id)+'"'+(a.usuario_id===sug?' selected':'')+'>'+esc(a.nome)+(a.usuario_id===eu?' (você)':'')+'</option>';}).join('')
+      +'</select></div>';
+  }else{
+    body+='<div class="mut" style="margin:0 0 8px">A conversa fica com você.</div>';
+  }
+  body+='<div class="mut" id="wanovoaviso" style="margin:-2px 0 8px;min-height:16px">'+(fixo?'':'Sem ficha no funil, o lead é criado ao abrir.')+'</div>';
   if(contas.length>1)body+='<div class="mut" style="margin:0 0 8px">Sai pelo número principal: <b>'+esc(princ.rotulo||waFmtNum(princ.numero_e164))+'</b></div>';
-  body+='<div class="f"><label>Mensagem *</label><textarea id="wanovotxt" class="nort" rows="4" style="width:100%"></textarea></div>';
   uiModal('Nova conversa',sub,body,
-    '<button class="btn" id="wanovox">Cancelar</button><button class="btn primary" id="wanovook">Enviar</button>');
+    '<button class="btn" id="wanovox">Cancelar</button><button class="btn primary" id="wanovook">Abrir conversa</button>');
   $('wanovox').onclick=uiModalClose;
   const numIn=$('wanovonum');
+  const abreExistente=function(conv){
+    uiModalClose();
+    if(!waFiltradas().some(function(x){return x.id===conv.id;})){WA.status='todas';WA.busca='';}
+    waAbrir(conv.id);
+  };
   if(numIn){
     numIn.focus();
     numIn.onblur=async function(){
       const av=$('wanovoaviso');if(!av)return;
       const d=waDigitosEnvio(numIn.value);
-      if(!d){av.textContent=numIn.value.trim()?'Número inválido. Use DDD + número.':'Sem ficha no funil, o lead é criado no envio.';return;}
+      if(!d){av.textContent=numIn.value.trim()?'Número inválido. Use DDD + número.':'Sem ficha no funil, o lead é criado ao abrir.';return;}
       numIn.value=waFmtNum(d);
       const k=waChaveJs(d);
       const conv=WA.conversas.find(function(c){return c.wa_chave===k;});
       if(conv){av.innerHTML='Já existe conversa com este número. <a href="#" id="wanovoabre">Abrir conversa</a>';
-        $('wanovoabre').onclick=function(e){e.preventDefault();uiModalClose();if(!waFiltradas().some(function(x){return x.id===conv.id;})){WA.status='todas';WA.busca='';}waAbrir(conv.id);};
+        $('wanovoabre').onclick=function(e){e.preventDefault();abreExistente(conv);};
         return;}
       try{
         const ch=await api('/rpc/crm_wa_chave',{method:'POST',body:JSON.stringify({p_num:d})});
         const ex=ch?await api('/crm_leads?wa_chave=eq.'+encodeURIComponent(ch)+'&select=id,nome,responsavel&order=created_at.desc&limit=1'):null;
         if(!$('wanovoaviso'))return;
-        if(ex&&ex[0])av.textContent='Já é lead: '+ex[0].nome+(ex[0].responsavel?' (responsável: '+ex[0].responsavel+')':'')+'. A conversa será ligada a essa ficha.';
-        else av.textContent='Número sem ficha no funil: o lead é criado no envio.';
+        if(ex&&ex[0]){
+          av.textContent='Já é lead: '+ex[0].nome+(ex[0].responsavel?' (responsável: '+ex[0].responsavel+')':'')+'. A conversa será ligada a essa ficha.';
+          const sel=$('wanovoag');
+          if(sel&&ex[0].responsavel){const a=WA.agentes.find(function(x){return x.nome===ex[0].responsavel;});if(a)sel.value=a.usuario_id;}
+        }
+        else av.textContent='Número sem ficha no funil: o lead é criado ao abrir.';
       }catch(_){}
     };
-  }else $('wanovotxt').focus();
+  }else{const sel=$('wanovoag');if(sel)sel.focus();}
   $('wanovook').onclick=async function(){
     const num=fixo?waDigitosEnvio(o.numero):waDigitosEnvio(numIn.value);
     if(!num){toast('Número de WhatsApp inválido. Use DDD + número.');return;}
-    const t=$('wanovotxt').value.trim();if(!t){toast('Escreva a mensagem.');return;}
+    const selAg=$('wanovoag');
+    const ag=selAg?selAg.value:eu;
+    if(selAg&&!ag){toast('Escolha o consultor responsável.');selAg.focus();return;}
     const nome=(!fixo&&$('wanovonome').value.trim().replace(/\s+/g,' '))||'';
-    const b=$('wanovook');b.disabled=true;b.textContent='Enviando...';
+    const b=$('wanovook');b.disabled=true;b.textContent='Abrindo...';
     let r;
     try{
-      r=await waFn('wa-send',{numero:num,texto:t});
+      r=await waFn('wa-send',{acao:'abrir',numero:num,atendente_id:ag||null});
     }catch(e){
-      const m=e&&e.codigo==='conversa_de_outro_agente'?'Este número já tem conversa com outro consultor. Peça a transferência à gestão.':waErro(e,'Não foi possível enviar: '+(e.message||e));
-      toast(m);b.disabled=false;b.textContent='Enviar';return;
+      toast(e&&e.codigo==='atendente_invalido'?'Este consultor não está ativo nesta unidade.':waErro(e,'Não foi possível abrir a conversa: '+(e.message||e)));
+      b.disabled=false;b.textContent='Abrir conversa';return;
     }
     uiModalClose();
+    if(!r||!r.conversa_id){await waCarregar(false);renderConversas();return;}
     let ld=null;
-    if(r&&r.conversa_id){
-      try{ld=await waLeadDaConversa(r.conversa_id,num,nome);}
-      catch(e){toast('Mensagem enviada, mas não foi possível criar a ficha: '+(e.message||e)+'. Use "Criar lead" na conversa.');}
-      await waCarregar(false);
-      await waAbrir(r.conversa_id);
-      if(ld)toast(ld.criado?'Mensagem enviada. Lead criado no funil.':'Mensagem enviada.');
-    }else{await waCarregar(false);renderConversas();toast('Mensagem enviada.');}
+    if(!r.existente){
+      const agNome=waAgNome(ag)||currentUser;
+      try{ld=await waLeadDaConversa(r.conversa_id,num,nome,agNome);}
+      catch(e){toast('Conversa aberta, mas não foi possível criar a ficha: '+(e.message||e)+'. Use "Criar lead" na conversa.');}
+    }
+    await waCarregar(false);
+    if(!waFiltradas().some(function(x){return x.id===r.conversa_id;})){WA.status='todas';WA.busca='';}
+    await waAbrir(r.conversa_id);
+    if(r.existente)toast('Já existia conversa com este número. Ela foi aberta'+(r.atendente_id&&r.atendente_id!==ag?' (dono atual: '+(waAgNome(r.atendente_id)||'outro consultor')+')':'')+'.');
+    else if(ld&&ld.criado)toast('Conversa aberta. Lead criado no funil.');
+    else toast('Conversa aberta. Escreva a primeira mensagem.');
+    const t=$('watxt');if(t)t.focus();
   };
 }
 

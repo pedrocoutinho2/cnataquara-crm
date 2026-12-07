@@ -1,4 +1,4 @@
-// wa-send v10 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
+// wa-send v11 · envia mensagem de WhatsApp pela conta da unidade da sessão do CRM.
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md (W2). Dívida nº 3 fechada aqui:
 //   - exige o token de sessão do CRM (crm_wa_sessao, nível 2 em 'conversas'); a chave anon sozinha não envia
 //   - conversa e conta sempre da unidade da sessão; número avulso usa o número principal da unidade (v5)
@@ -31,6 +31,11 @@
 //   Grava tipo 'sticker' como pendente, guarda cópia no caminho da própria mensagem e soma usos na biblioteca.
 // v10 (02/12/2026): delegação (crm_wa_delegacoes, RPC crm_wa_atende_por). O delegado responde as conversas cujo dono
 //   é o titular e pode escolher 'eu' ou 'consultor' (assina com o nome do titular). 'nenhum' continua só para admin.
+// v11 (07/12/2026): { acao: 'abrir', numero, atendente_id? } abre a conversa SEM enviar nada (pelo número principal).
+//   Dono = atendente_id; escolher outro que não a si mesmo só a gestão (crm_wa_ve_tudo), e só usuário ativo da unidade.
+//   Se já existe conversa com o número na unidade, devolve a existente sem trocar o dono.
+//   { responder_a: <id da crm_wa_mensagens> } no envio de texto cita a mensagem (Evolution: quoted; Cloud: context)
+//   e grava responde_a com o wa_message_id citado.
 // Transporte por conta: 'cloud' (Meta Cloud API, janela de 24h e template) ou 'evolution' (sessão por QR).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -126,9 +131,10 @@ async function conversaPorNumero(conta: J, waId: string, autor: string): Promise
   return nova;
 }
 
-async function enviarCloud(conta: J, conversa: J, texto: string | null, tpl: { nome: string; idioma: string; vars: string[] } | null) {
+async function enviarCloud(conta: J, conversa: J, texto: string | null, tpl: { nome: string; idioma: string; vars: string[] } | null, cit: J | null = null) {
   if (!conta.phone_number_id) throw new Error('conta_sem_phone_number_id');
   const payload: J = { messaging_product: 'whatsapp', recipient_type: 'individual', to: conversa.wa_id };
+  if (cit) payload.context = { message_id: cit.wa_message_id };
   if (tpl) {
     payload.type = 'template';
     payload.template = {
@@ -152,12 +158,19 @@ async function enviarCloud(conta: J, conversa: J, texto: string | null, tpl: { n
   return { ok: true, id: resp?.messages?.[0]?.id ?? null };
 }
 
-async function enviarEvolution(conta: J, conversa: J, texto: string) {
+async function enviarEvolution(conta: J, conversa: J, texto: string, cit: J | null = null) {
   if (!conta.evolution_instancia) throw new Error('conta_sem_instancia');
+  const corpo: J = { number: conversa.wa_id, text: texto };
+  if (cit) {
+    corpo.quoted = {
+      key: { id: cit.wa_message_id, remoteJid: `${conversa.wa_id}@s.whatsapp.net`, fromMe: cit.direcao === 'saida' },
+      message: { conversation: cit.texto ?? '' },
+    };
+  }
   const r = await fetch(`${EVO_URL}/message/sendText/${encodeURIComponent(conta.evolution_instancia)}`, {
     method: 'POST',
     headers: { apikey: segredo(conta), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ number: conversa.wa_id, text: texto }),
+    body: JSON.stringify(corpo),
   });
   const resp = await r.json().catch(() => ({}));
   if (!r.ok) {
@@ -181,6 +194,34 @@ async function evo(conta: J, rota: string, corpo: J, metodo = 'POST') {
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4',
   'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'application/pdf': 'pdf' };
+
+// v11: abre a conversa sem mensagem. Dono escolhido pela gestão; consultor abre para si.
+async function abrir(b: J, s: J, unidade: string): Promise<Response> {
+  const { data: contas } = await db.from('crm_wa_contas').select('*').eq('unidade', unidade).eq('ativa', true);
+  if (!contas?.length) return json({ erro: 'sem_conta', detalhe: 'Nenhum número de WhatsApp ativo nesta unidade.' }, 400);
+  const conta = contas.find((c: J) => c.principal) ?? (contas.length === 1 ? contas[0] : null);
+  if (!conta) return json({ erro: 'sem_principal', detalhe: 'Esta unidade não tem número principal ativo para começar conversa.' }, 409);
+  let waId = String(b.numero ?? b.wa_id ?? '').replace(/\D/g, '');
+  if (!waId.startsWith('55')) waId = '55' + waId;
+  if (waId.length < 12 || waId.length > 13) return json({ erro: 'numero_invalido', detalhe: 'Número de WhatsApp inválido.' }, 400);
+  const atendente = b.atendente_id ? String(b.atendente_id) : s.usuario_id;
+  if (atendente !== s.usuario_id) {
+    const { data: vt } = await db.rpc('crm_wa_ve_tudo', { p_usuario: s.usuario_id, p_unidade: unidade });
+    if (vt !== true) return json({ erro: 'sem_permissao', detalhe: 'Só a gestão abre conversa para outro consultor.' }, 403);
+    const { data: vinc } = await db.from('crm_usuario_unidades').select('usuario_id')
+      .eq('usuario_id', atendente).eq('unidade', unidade).eq('ativo', true).limit(1).maybeSingle();
+    if (!vinc) return json({ erro: 'atendente_invalido', detalhe: 'Este consultor não está ativo nesta unidade.' }, 400);
+  }
+  // já existe conversa com o número na unidade (qualquer número da escola): devolve sem trocar o dono
+  const k = chave(waId);
+  if (k) {
+    const { data: ex } = await db.from('crm_wa_conversas').select('id, atendente_id')
+      .eq('unidade', unidade).eq('wa_chave', k).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (ex) return json({ ok: true, conversa_id: ex.id, existente: true, atendente_id: ex.atendente_id });
+  }
+  const conversa = await conversaPorNumero(conta, waId, atendente);
+  return json({ ok: true, conversa_id: conversa.id, existente: false, atendente_id: conversa.atendente_id });
+}
 
 async function acao(b: J, s: J, conta: J, conversa: J): Promise<Response> {
   if (conta.provider !== 'evolution') return json({ erro: 'nao_suportado', detalhe: 'Disponível só nos números conectados pela Evolution.' }, 409);
@@ -334,6 +375,7 @@ Deno.serve(async (req) => {
   const templateNome: string | null = b.template ? String(b.template) : null;
 
   try {
+    if (b.acao === 'abrir') return await abrir(b, s, unidade);
     // 1. conversa e conta, sempre da unidade da sessão
     let conversa: J | null = null;
     let conta: J | null = null;
@@ -404,16 +446,26 @@ Deno.serve(async (req) => {
     // 3b. assinatura (v6): só no texto livre; template da Cloud API tem corpo aprovado e não muda
     if (texto && !tpl) texto = assinar(await nomeEnvio(s, conversa!), texto);
 
+    // 3c. citação (v11): só mensagem desta conversa já confirmada pelo WhatsApp
+    let cit: J | null = null;
+    if (b.responder_a && !tpl) {
+      const { data: q } = await db.from('crm_wa_mensagens').select('wa_message_id, direcao, texto')
+        .eq('id', b.responder_a).eq('conversa_id', conversa!.id).maybeSingle();
+      if (!q?.wa_message_id) return json({ erro: 'citacao_invalida', detalhe: 'A mensagem citada ainda não foi confirmada pelo WhatsApp.' }, 409);
+      cit = q;
+    }
+
     // 4. grava como pendente antes de chamar o provedor, para nada sumir se a API falhar
     const previa = tpl ? (texto ?? `[template: ${tpl.nome}]`) : texto;
     const { data: msg, error: errIns } = await db.from('crm_wa_mensagens').insert({
       conversa_id: conversa!.id, direcao: 'saida', tipo: tpl ? 'template' : 'texto', texto: previa,
       template_nome: tpl?.nome ?? null, status: 'pendente', autor_id: s.usuario_id, wa_timestamp: new Date().toISOString(),
+      responde_a: cit?.wa_message_id ?? null,
     }).select('*').single();
     if (errIns) throw errIns;
 
     // 5. envio
-    const r = evo ? await enviarEvolution(conta, conversa!, texto!) : await enviarCloud(conta, conversa!, texto, tpl);
+    const r = evo ? await enviarEvolution(conta, conversa!, texto!, cit) : await enviarCloud(conta, conversa!, texto, tpl, cit);
     if (!r.ok) {
       await db.from('crm_wa_mensagens').update({ status: 'falhou', erro_codigo: r.codigo, erro_msg: r.msg }).eq('id', msg.id);
       return json({ erro: 'falha_no_envio', detalhe: r.msg, mensagem_id: msg.id }, 502);
