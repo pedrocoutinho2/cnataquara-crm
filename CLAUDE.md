@@ -111,11 +111,12 @@ invalidar relatório deve passar por ele, não por `fetch` solto.
 
 Abas em `NAVMOD` (4422), agrupadas no menu lateral:
 
-- **Comercial**: Clientes B2C (`leads`), Escolas, Empresas, Ações comerciais
+- **Comercial**: Clientes B2C (`leads`), Escolas, Empresas, Ações comerciais,
+  CNA Race, Indicações (`indicacoes`)
 - **Atendimento**: Conversas (WhatsApp), Calculadora
 - **Operação**: Turmas, Calendário, Mural de avisos, Dúvidas frequentes,
-  Atas de reunião, Demandas
-- **Gestão**: Relatórios, Equipe
+  Atas de reunião, Demandas, Telefones (`telefones` → módulo `pesquisa_tel`)
+- **Gestão**: Relatórios, Metas, Pesquisa (`pesquisa`), Equipe
 
 Mais a tela de Início. Cada aba mapeia para um módulo de permissão; a aba
 `relatorios` é liberada por qualquer um entre `rel_meudia`, `rel_funil` e
@@ -245,7 +246,7 @@ Com `p_unidade` (posto pelo `api()`): `crm_relatorio_dia`, `crm_fechar_dia`,
 `crm_painel_equipe`, `crm_tn_disponibilidade`.
 
 Outras: `crm_ata_congelar`, `crm_ata_assinar`, `crm_tn_agendar`,
-`crm_wa_chave`, `metas_*` e `rema_*` (token).
+`crm_wa_chave`, `metas_*`, `rema_*` e `pesq_crm_*` (token).
 
 ## Padrão de interface
 
@@ -782,3 +783,45 @@ Conector MCP que dá ao Claude Duet do Pedro leitura do CRM e escrita **só em m
   Demanda nasce com `origem = 'duet'` e responsáveis com nome exato da equipe da unidade.
 - SQL: `sql/20261211182401_duet_integracao_tabelas.sql`, `sql/20261211182548_duet_integracao_funcoes.sql`.
   Patch: `qa/patch-duet.py`. Teste: `qa/duet.test.mjs` (5 casos).
+
+## Pesquisa de satisfação, Telefones e Indicações (08/12/2026)
+
+Front das telas sobre o banco montado no Project CNA Sistemas. Formulário público é outro repo
+(`cnataquara-pesquisa`, `pesquisa.cnataquara.com.br`); o SQL e as Edge Functions dele estão versionados
+aqui também (`sql/20261208*_pesq_*`, `supabase/functions/_pesq` e `pesq-*`). Patch de origem:
+`qa/patch-pesquisa.py`. Testes: `qa/pesquisa.test.mjs` e `qa/indicacoes.test.mjs`.
+
+**Tudo por RPC com token** (`mtRpc`, que põe `p_token: sessTok()`). A unidade vem da sessão no servidor:
+o front nunca manda `p_unidade`, e nenhuma dessas RPCs está em `RPC_UNIDADE`. As tabelas `pesq_*` têm RLS
+**sem policy**: não se lê nada delas pelo PostgREST, só pelas RPCs. Cada RPC checa o módulo com
+`crm_exige` (erro `sem_permissao`, `sessao_invalida`, `nao_encontrado`, `titulo_obrigatorio`; mensagens em `psErro`).
+
+| Módulo | Grupo / ordem | Padrão |
+|---|---|---|
+| `pesquisa` | Gestão, 139 | admin e coordenação total |
+| `pesquisa_tel` | Operação, 112 | admin e coordenação total; secretaria editar |
+| `indicacoes` | Comercial, 47 | admin e coordenação total; secretaria e comercial editar |
+
+Os módulos vêm de `crm_modulos` (a tela de Equipe já lista sozinha). Menu por `NAVMOD`/`aplicarPermsNav`.
+
+- **Gestão › Pesquisa** (`openPesquisa`, prefixo `ps*`): `pesq_crm_painel(p_rodada, p_publico, p_nivel,
+  p_professor)` a cada mudança de filtro + `pesq_crm_observacoes(p_rodada)`. Blocos: KPIs, notas baixas
+  (Criar demanda / Descartar em dois toques), nota por pergunta, por professor (CNA Conecta separado;
+  `oculto` = menos de 3 avaliações, sem nota e sem modal), novos cursos, comentários + observações (rolagem
+  interna). CSV por `pesq_crm_export`, achatando `pessoa.*` e `aluno.*`; texto que começa com `= + - @` ganha
+  apóstrofo para não virar fórmula. Rótulos de tela (`PSTELA`) e de pergunta (`PSPERG`) ficam no JS.
+- **Modal "Nova demanda da pesquisa"** (`psDemanda`, `uiModal` + `uiPickHTML`): título, responsáveis, prazo
+  e prioridade sugeridos pelo banco, contato mascarado com `waLink`/`WAICO`. `pesq_crm_demanda_criar` grava
+  em `crm_demandas` com `origem='pesquisa'` e a descrição em HTML escapado (inclui o número completo para o retorno).
+- **Operação › Telefones** (`openTelefones`, `pt*`): `pesq_crm_telefones(p_pendentes)` e
+  `pesq_crm_telefone_feito(p_id, p_feito)`. Sem coluna do número antigo: a pesquisa só guarda hash.
+- **Comercial › Indicações** (`openIndicacoes`, `pi*`): `pesq_crm_indicacoes` e
+  `pesq_crm_desconto_aplicado(p_ids)`. Indicado abre a ficha (`goToAlert('leads', lead_id)`) só para quem vê
+  `leads`. "Já era lead" e "indicação repetida" não geram desconto. O desconto nasce no banco
+  (`z_pesq_indicacao_desconto_tg`, quando a matrícula do indicado é validada): 10%, a 5ª vale 100%.
+- **Badges** `#nbIndicacoes` (descontos a aplicar) e `#nbTelefones` (pendentes): `psBadges()`, chamado em
+  `loadAlerts`, no máximo a cada 5 minutos.
+
+Edge Functions da pesquisa (`verify_jwt` off, autenticação própria, CORS só `pesquisa.cnataquara.com.br`):
+`pesq-identificar`, `pesq-resposta-salvar`, `pesq-indicacao-criar`, `pesq-base-importar` (ticket de uso único
+ou sessão do CRM com `pesquisa` total). Secret `PESQ_SALT` só em `supabase secrets`.
