@@ -2236,6 +2236,27 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 .bxfix{display:flex;gap:6px;align-items:center;margin-top:6px}
 .bxfix select{max-width:260px}
 .bxres{font-size:12px;white-space:pre-wrap;background:var(--white);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px;max-height:220px;overflow:auto}
+/* Parcerias: contatos, contrato, portal e aniversários (09/12/2026) */
+.pcabas{margin-bottom:14px}
+.pcabas button.on{background:var(--blueSolid);color:var(--onColor)}
+.pccont{border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;margin-bottom:10px;background:var(--surface)}
+.pcch{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.pcch b{flex:1;font-size:12.5px;color:var(--blue)}
+.pcnasc select{flex:1}.pcnasc input{flex:1;min-width:0}
+.pcarq{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pcarq .demn{flex:1;min-width:0}
+.pcup{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.pcpub label.pcchk{display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);font-weight:600}
+.pcpub input[type=checkbox]{width:auto}
+.pclogo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pclogo img{width:72px;height:72px;object-fit:contain;border:1px solid var(--line);border-radius:var(--r-md);background:#FFFFFF}
+.pcfile{position:relative;overflow:hidden;cursor:pointer}
+.pcfile input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pcbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--redSolid);color:var(--onColor);font-size:11px;line-height:18px;text-align:center}
+.anivbox .anivlist{margin-top:8px}
+.anivrow{grid-template-columns:64px 1fr auto auto}
+@media(max-width:700px){.anivrow{grid-template-columns:58px 1fr auto}.anivrow>:last-child{grid-column:2 / -1}}
+.anivrow .dbtn,.anivrow .dctl{flex:none;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -10634,12 +10655,13 @@ function renderUnidade(){
       '<span class="isub">'+diaSemana(hoje)+', '+brDate(hoje)+' · visão da unidade</span>'+
       '<span class="ibtn" style="margin-left:auto;display:inline-flex;gap:9px;align-items:center;flex-wrap:wrap">'+
         iniToggle()+freshTag(UNI.ts,'ufresh')+'<button class="dctl" id="unirec">↻ Atualizar</button></span></div>'+
-    '<div id="mtHome"></div>'+avisos+kpis+
+    '<div id="mtHome"></div><div id="anivHome"></div>'+avisos+kpis+
     '<div class="rgrid">'+cardEquipe+cardRepEq+cardRepU+cardMes+cardPerda+'</div>'+
   '</div></div>';
   drawCharts();
   bindIniToggle();
   mtHomeFill();
+  anivHomeFill();
   document.querySelectorAll('#uniwrap [data-rr]').forEach(function(el){
     el.onclick=function(){UNI.repResp=(UNI.repResp===el.dataset.rr)?'':el.dataset.rr;renderUnidade();};
   });
@@ -10953,12 +10975,13 @@ function renderInicio(){
       '<span class="ibtn" style="margin-left:auto;display:inline-flex;gap:9px;align-items:center;flex-wrap:wrap">'+
         (veTodaEquipe()?iniToggle():'')+
         freshTag(INI.ts,'ifresh')+'<button class="dctl" id="inirec" title="Atualizar os números">↻ Atualizar</button></span></div>'+
-    '<div id="mtHome"></div>'+avisos+meta+kpis+
+    '<div id="mtHome"></div><div id="anivHome"></div>'+avisos+meta+kpis+
     '<div class="rgrid">'+cardRep+cardOutros+cardEvo+cardPres+cardAg+cardPv+'</div>'+
   '</div></div>';
   drawCharts();
   bindIniToggle();
   mtHomeFill();
+  anivHomeFill();
   document.querySelectorAll('#iniwrap .reptabs button').forEach(function(b){
     b.onclick=function(){
       REPTAB=b.dataset.rt;
@@ -11260,6 +11283,13 @@ function parcErro(e){
   if(t.indexOf('sem_permissao')>-1)return 'Seu acesso a Parcerias não permite esta ação.';
   if(t.indexOf('crm_parceiros_unidade_tipo_nome_uk')>-1||t.indexOf('23505')>-1)return 'Já existe um parceiro com esse nome nesse tipo.';
   if(t.indexOf('parceiro_nao_encontrado')>-1)return 'Parceiro não encontrado nesta unidade.';
+  if(t.indexOf('nascimento_invalido')>-1)return 'Data de aniversário inválida (confira dia, mês e ano).';
+  if(t.indexOf('nascimento_incompleto')>-1)return 'Aniversário precisa de dia e mês.';
+  if(t.indexOf('contato_nao_encontrado')>-1)return 'Contato não encontrado nesta unidade.';
+  if(t.indexOf('arquivo_invalido')>-1)return 'O arquivo não chegou ao servidor. Tente enviar de novo.';
+  if(t.indexOf('arquivo_nao_encontrado')>-1)return 'Arquivo não encontrado.';
+  if(t.indexOf('logo_invalida')>-1)return 'A logo não chegou ao servidor. Envie de novo antes de salvar.';
+  if(t.indexOf('formato_logo')>-1)return 'Logo em PNG, JPG ou WEBP.';
   try{var j=JSON.parse(t);if(j&&j.message)t=j.message;}catch(x){}
   return 'Não foi possível salvar: '+t;
 }
@@ -11268,6 +11298,8 @@ async function openParceiros(){
   $('board').innerHTML='<div class="loading">Carregando parcerias...</div>';
   try{PARC.lista=(await parcRpc('parceiros_lista'))||[];}
   catch(e){$('board').innerHTML='<div class="loading">'+esc(parcErro(e).replace('Não foi possível salvar: ','Não foi possível carregar as parcerias. '))+'</div>';return;}
+  try{var an=(await parcRpc('parceiros_aniversarios',{p_atras:0,p_dias:7}))||[];PARC.anivN=an.filter(function(a){return !a.brinde;}).length;}
+  catch(e){PARC.anivN=0;}
   renderParceiros();
 }
 function parcFiltrada(ignora){
@@ -11279,7 +11311,8 @@ function parcFiltrada(ignora){
     else if(f.div&&p.divulgacao!==f.div)return false;
     if(f.resp==='_sem'){if(p.responsavel_id)return false;}
     else if(f.resp&&p.responsavel_id!==f.resp)return false;
-    if(q&&demNorm([p.nome,p.contato_nome,p.contato_funcao,p.endereco,rtTxt(p.obs||''),p.telefone,p.email].join(' ')).indexOf(q)<0)return false;
+    if(q&&demNorm([p.nome,p.contato_nome,p.contato_funcao,p.endereco,rtTxt(p.obs||''),p.telefone,p.email]
+        .concat((p.contatos||[]).map(function(c){return [c.nome,c.funcao,c.telefone,c.email].join(' ');})).join(' ')).indexOf(q)<0)return false;
     return true;
   });
 }
@@ -11290,6 +11323,8 @@ function renderParceiros(){
   var opt=function(v,l,sel){return '<option value="'+esc(v)+'"'+(sel===v?' selected':'')+'>'+esc(l)+'</option>';};
   var h='<div class="rscreen"><div class="atawrap">';
   h+='<div class="aghead"><h2>Parcerias</h2><div class="spacer" style="flex:1"></div>'+
+     '<button class="btn" id="pcAniv">Aniversários'+(PARC.anivN?' <span class="pcbadge">'+PARC.anivN+'</span>':'')+'</button>'+
+     '<button class="btn" id="pcPortal">Portal de benefícios</button>'+
      (podeCriar?'<button class="btn primary" id="pcNovo">+ Parceiro</button>':'')+'</div>';
   h+='<div class="agbarra"><span class="fl">Filtros</span>'+
      '<input id="pcQ" type="search" placeholder="Buscar nome, contato, endereço..." value="'+esc(f.q)+'" '+
@@ -11317,6 +11352,10 @@ function renderParceiros(){
         '<span class="actipo">'+esc(parcLab(PARCTIPOS,p.tipo))+'</span>'+
         (p.divulgacao?'<span class="acst ac-o">'+esc(parcLab(PARCDIV,p.divulgacao))+'</span>':'')+
         (p.responsavel?'<span class="acst ac-r">'+esc(String(p.responsavel).split(' ')[0])+'</span>':'')+
+        ((p.contatos||[]).length>1?'<span class="acst ac-r">+'+((p.contatos||[]).length-1)+' contato'+((p.contatos||[]).length>2?'s':'')+'</span>':'')+
+        (function(){var cv=pcContratoVencido(p);return cv?'<span class="acst '+(cv==='vencido'?'ac-x':'ac-w')+'">Contrato '+esc(cv)+'</span>':
+          ((p.arquivos||[]).some(function(a){return a.tipo==='contrato';})?'<span class="acst ac-k">Contrato</span>':'');})()+
+        (p.portal&&p.portal.publicar&&(p.portal.beneficio||'').trim()?'<span class="acst ac-o">Portal</span>':'')+
         (p.status==='inativo'?'<span class="acst ac-c">Inativo</span>':'')+
       '</div>';
     });
@@ -11325,6 +11364,8 @@ function renderParceiros(){
   $('board').innerHTML=h;
 
   var b=$('pcNovo');if(b)b.onclick=function(){parcAbrir(null);};
+  $('pcAniv').onclick=pcAbrirAniversarios;
+  $('pcPortal').onclick=pcAbrirPortal;
   var qi=$('pcQ');
   qi.oninput=function(e){
     PARC.f.q=e.target.value;var pos=e.target.selectionStart;
@@ -11337,52 +11378,348 @@ function renderParceiros(){
   document.querySelectorAll('[data-pcw]').forEach(function(a){a.onclick=function(e){e.stopPropagation();};});
   document.querySelectorAll('[data-pc]').forEach(function(el){el.onclick=function(){parcAbrir(el.dataset.pc);};});
 }
-function parcAbrir(id){
+/* ---- Parcerias: contatos com aniversário, brinde, contrato e portal (09/12/2026) ----
+   Contatos em crm_parceiros_contatos (vários por parceiro, aniversário dia/mês e ano opcional).
+   O primeiro contato é o principal e o servidor espelha em contato_nome/telefone/email do parceiro.
+   Brinde: crm_parceiros_brindes, um por contato por ano (parceiros_brinde_marcar).
+   Contrato: bucket privado `parceiros`, upload e leitura só por URL assinada da Edge Function
+   parceiros-arquivo-assinar (token de sessão). Portal: campos portal_* do parceiro, página pública /clube/. */
+var PCMESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+var PCCATS=['Alimentação','Saúde e bem-estar','Beleza e estética','Esporte e lazer','Educação','Serviços','Comércio','Moradia','Outros'];
+var PCARQTIPOS=[['contrato','Contrato'],['aditivo','Aditivo'],['outro','Outro']];
+var PCED=null;
+function pcAnivTxt(c){
+  if(!c||!c.nasc_dia||!c.nasc_mes)return '';
+  return String(c.nasc_dia).padStart(2,'0')+'/'+String(c.nasc_mes).padStart(2,'0')+(c.nasc_ano?'/'+c.nasc_ano:'');
+}
+function pcPortalUrl(){return location.origin+'/clube/?u='+encodeURIComponent(UNIDADE);}
+function pcLogoUrl(path){return path?SUPA_URL+'/storage/v1/object/public/parceiros-portal/'+String(path).split('/').map(encodeURIComponent).join('/'):'';}
+function pcTam(n){n=+n||0;return n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+function pcQuando(d){
+  if(d===0)return 'Hoje';if(d===1)return 'Amanhã';if(d===-1)return 'Ontem';
+  return d>0?'Em '+d+' dias':'Há '+(-d)+' dias';
+}
+function pcContratoVencido(p){
+  var h=hojeISO();
+  var cs=(p.arquivos||[]).filter(function(a){return a.tipo==='contrato';});
+  if(!cs.length)return null;
+  var comFim=cs.filter(function(a){return a.vigencia_fim;});
+  if(comFim.length<cs.length)return null;
+  var maior=comFim.map(function(a){return a.vigencia_fim;}).sort().pop();
+  if(maior<h)return 'vencido';
+  return diasEntre(h,maior)<=30?'vence '+brDate(maior).slice(0,5):null;
+}
+
+/* upload pela URL assinada (bucket sem policy para anon) */
+async function pcEnviarArquivo(acao,parceiroId,file){
+  var r=await waFn('parceiros-arquivo-assinar',{acao:acao,parceiro_id:parceiroId,nome:file.name});
+  var u=String(r.url||'');
+  if(u.indexOf(SUPA_URL)!==0){var i=u.indexOf('/object/');if(i<0)throw new Error('url_invalida');u=SUPA_URL+'/storage/v1'+u.slice(i);}
+  var fd=new FormData();fd.append('cacheControl','3600');fd.append('',file);
+  var up=await fetch(u,{method:'PUT',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'x-upsert':'false'},body:fd});
+  if(!up.ok)throw new Error('upload '+up.status+': '+(await up.text()));
+  return r.path;
+}
+
+function parcAbrir(id,aba){
   var p=id?PARC.lista.find(function(x){return x.id===id;}):null;
   var edita=podeEditar('parceiros');
   if(!p&&!edita)return;
   var g=function(k,d){return p&&p[k]!=null?p[k]:d;};
+  var pt=(p&&p.portal)||{};
+  var gp=function(k,d){return pt[k]!=null?pt[k]:d;};
   var ro=edita?'':' disabled';
-  var opt=function(v,l,sel){return '<option value="'+esc(v)+'"'+(sel===v?' selected':'')+'>'+esc(l)+'</option>';};
+  var opt=function(v,l,sel){return '<option value="'+esc(v)+'"'+(String(sel)===String(v)?' selected':'')+'>'+esc(l)+'</option>';};
   var tipo=g('tipo',PARC.f.tipo||'condominio');
-  var body='<div class="mform inmodal">'+
-    '<div><label>Tipo</label><select id="pc_tipo"'+ro+'>'+PARCTIPOS.map(function(t){return opt(t[0],t[1],tipo);}).join('')+'</select></div>'+
-    '<div><label>Status</label><select id="pc_st"'+ro+'>'+opt('ativo','Ativo',g('status','ativo'))+opt('inativo','Inativo',g('status','ativo'))+'</select></div>'+
-    '<div class="full"><label>Nome</label><input id="pc_nome"'+ro+' value="'+esc(g('nome',''))+'"></div>'+
-    '<div class="full"><label>Endereço</label><input id="pc_end"'+ro+' value="'+esc(g('endereco',''))+'"></div>'+
-    '<div><label>Contato</label><input id="pc_cont"'+ro+' value="'+esc(g('contato_nome',''))+'"></div>'+
-    '<div><label>Função</label><input id="pc_fun"'+ro+' value="'+esc(g('contato_funcao',''))+'" placeholder="Síndico, diretora..."></div>'+
-    '<div><label>Telefone</label><input id="pc_tel"'+ro+' inputmode="tel" value="'+esc(g('telefone',''))+'"></div>'+
-    '<div><label>E-mail</label><input id="pc_email"'+ro+' type="email" value="'+esc(g('email',''))+'"></div>'+
-    '<div><label>Divulgação</label><select id="pc_div"'+ro+'>'+opt('','Sem definição',g('divulgacao',''))+
-      PARCDIV.map(function(d){return opt(d[0],d[1],g('divulgacao',''));}).join('')+'</select></div>'+
-    '<div><label>Responsável</label><select id="pc_resp"'+ro+'>'+opt('','Sem responsável',g('responsavel_id',''))+
-      USERS.map(function(u){return opt(u.id,u.nome,g('responsavel_id',''));}).join('')+'</select></div>'+
-    '<div class="full"><label>Observações</label><textarea id="pc_obs"'+ro+'>'+esc(g('obs',''))+'</textarea></div>'+
-    (p&&p.alterado_por?'<div class="full agr">Última alteração: '+esc(p.alterado_por)+(p.updated_at?' · '+brDate(String(p.updated_at).slice(0,10)):'')+'</div>':'')+
-  '</div>';
+  PCED={id:id||'',aba:aba||'dados',contatos:JSON.parse(JSON.stringify(g('contatos',[])||[])),logo:gp('logo_path','')||'',edita:edita};
+  if(!PCED.contatos.length)PCED.contatos=[{}];
+  var cats=PCCATS.slice();if(gp('categoria','')&&cats.indexOf(gp('categoria',''))<0)cats.push(gp('categoria',''));
+  var abas=[['dados','Dados'],['contatos','Contatos'],['contrato','Contrato'],['portal','Portal']];
+  var body='<div class="agvsel pcabas">'+abas.map(function(a){
+      return '<button type="button" data-pca="'+a[0]+'">'+a[1]+'</button>';}).join('')+'</div>'+
+    /* dados */
+    '<div class="mform inmodal pcsec" data-pcs="dados">'+
+      '<div><label>Tipo</label><select id="pc_tipo"'+ro+'>'+PARCTIPOS.map(function(t){return opt(t[0],t[1],tipo);}).join('')+'</select></div>'+
+      '<div><label>Status</label><select id="pc_st"'+ro+'>'+opt('ativo','Ativo',g('status','ativo'))+opt('inativo','Inativo',g('status','ativo'))+'</select></div>'+
+      '<div class="full"><label>Nome</label><input id="pc_nome"'+ro+' value="'+esc(g('nome',''))+'"></div>'+
+      '<div class="full"><label>Endereço</label><input id="pc_end"'+ro+' value="'+esc(g('endereco',''))+'"></div>'+
+      '<div><label>Divulgação</label><select id="pc_div"'+ro+'>'+opt('','Sem definição',g('divulgacao',''))+
+        PARCDIV.map(function(d){return opt(d[0],d[1],g('divulgacao',''));}).join('')+'</select></div>'+
+      '<div><label>Responsável</label><select id="pc_resp"'+ro+'>'+opt('','Sem responsável',g('responsavel_id',''))+
+        USERS.map(function(u){return opt(u.id,u.nome,g('responsavel_id',''));}).join('')+'</select></div>'+
+      '<div class="full"><label>Observações</label><textarea id="pc_obs"'+ro+'>'+esc(g('obs',''))+'</textarea></div>'+
+      (p&&p.alterado_por?'<div class="full agr">Última alteração: '+esc(p.alterado_por)+(p.updated_at?' · '+brDate(String(p.updated_at).slice(0,10)):'')+'</div>':'')+
+    '</div>'+
+    /* contatos */
+    '<div class="pcsec" data-pcs="contatos"><div id="pcContList"></div>'+
+      (edita?'<button type="button" class="btn" id="pcContAdd">+ Contato</button>':'')+
+      '<div class="rnote">O primeiro contato é o principal: é o que aparece na lista de parcerias. O aniversário entra no alerta de brinde do Início; o ano é opcional.</div></div>'+
+    /* contrato */
+    '<div class="pcsec" data-pcs="contrato"><div id="pcArqBox"></div></div>'+
+    /* portal */
+    '<div class="mform inmodal pcsec" data-pcs="portal">'+
+      '<div class="full pcpub"><label class="pcchk"><input type="checkbox" id="pc_pub"'+(gp('publicar',false)?' checked':'')+ro+'> Mostrar este parceiro no portal de benefícios da unidade</label></div>'+
+      '<div class="full"><label>Benefício</label><input id="pc_ben"'+ro+' maxlength="90" value="'+esc(gp('beneficio',''))+'" placeholder="Ex.: 10% de desconto no consumo"></div>'+
+      '<div><label>Para quem</label><input id="pc_pq"'+ro+' maxlength="80" value="'+esc(gp('para_quem',''))+'" placeholder="Ex.: Alunos CNA e familiares"></div>'+
+      '<div><label>Categoria</label><select id="pc_cat"'+ro+'>'+opt('','Sem categoria',gp('categoria',''))+cats.map(function(c){return opt(c,c,gp('categoria',''));}).join('')+'</select></div>'+
+      '<div class="full"><label>Descrição</label><textarea id="pc_desc" class="nort"'+ro+' maxlength="600">'+esc(gp('descricao',''))+'</textarea></div>'+
+      '<div class="full"><label>Como usar</label><textarea id="pc_como" class="nort"'+ro+' maxlength="400" placeholder="Ex.: Apresente a carteirinha CNA no caixa.">'+esc(gp('como_usar',''))+'</textarea></div>'+
+      '<div><label>Válido até</label><input id="pc_val" type="date"'+ro+' value="'+esc(gp('validade','')||'')+'"></div>'+
+      '<div><label>Ordem no portal</label><input id="pc_ord" type="number" step="1"'+ro+' value="'+esc(gp('ordem',0))+'"></div>'+
+      '<div class="full"><label>Endereço no portal</label><input id="pc_pend"'+ro+' value="'+esc(gp('endereco',''))+'" placeholder="Endereço do estabelecimento (público)"></div>'+
+      '<div><label>WhatsApp do estabelecimento</label><input id="pc_pwa"'+ro+' inputmode="tel" value="'+esc(gp('whatsapp',''))+'"></div>'+
+      '<div><label>Instagram</label><input id="pc_pig"'+ro+' value="'+esc(gp('instagram',''))+'" placeholder="@perfil"></div>'+
+      '<div class="full"><label>Site</label><input id="pc_psite"'+ro+' value="'+esc(gp('site',''))+'" placeholder="https://"></div>'+
+      '<div class="full"><label>Logo</label><div class="pclogo" id="pcLogoBox"></div></div>'+
+      '<div class="full rnote">Tudo desta aba aparece para o público. Não coloque aqui telefone ou dado pessoal do contato. Só entra no portal parceiro ativo, com benefício escrito e dentro da validade.</div>'+
+    '</div>';
   var foot=edita?'<button class="btn primary" id="pc_save">Salvar</button><button class="btn" id="pc_cancel">Cancelar</button>'
                 :'<button class="btn" id="pc_cancel">Fechar</button>';
   uiModal(p?(edita?'Editar parceiro':p.nome):'Novo parceiro','Parcerias · '+UN().curto,body,foot);
   $('pc_cancel').onclick=uiModalClose;
   if($('pc_save'))$('pc_save').onclick=function(){parcSalvar(id);};
-  if(edita)uiFoco('pc_nome');
+  document.querySelectorAll('[data-pca]').forEach(function(b){b.onclick=function(){pcAba(b.dataset.pca);};});
+  if($('pcContAdd'))$('pcContAdd').onclick=function(){pcContLer();PCED.contatos.push({});pcContRender();
+    var l=document.querySelectorAll('#pcContList [data-cf=nome]');if(l.length)l[l.length-1].focus();};
+  pcContRender();pcArqRender(p);pcLogoRender();
+  pcAba(PCED.aba);
+  if(edita&&PCED.aba==='dados')uiFoco('pc_nome');
+}
+function pcAba(a){
+  if(!PCED)return;PCED.aba=a;
+  document.querySelectorAll('[data-pca]').forEach(function(b){b.classList.toggle('on',b.dataset.pca===a);});
+  document.querySelectorAll('[data-pcs]').forEach(function(s){s.style.display=s.dataset.pcs===a?'':'none';});
+}
+function pcContLer(){
+  if(!PCED)return;
+  document.querySelectorAll('#pcContList [data-ci]').forEach(function(row){
+    var i=+row.dataset.ci,c=PCED.contatos[i]||{};
+    row.querySelectorAll('[data-cf]').forEach(function(el){
+      var v=el.value.trim();
+      if(el.dataset.cf==='nasc_dia'||el.dataset.cf==='nasc_mes'||el.dataset.cf==='nasc_ano')c[el.dataset.cf]=v?+v:null;
+      else c[el.dataset.cf]=v;
+    });
+    PCED.contatos[i]=c;
+  });
+}
+function pcContRender(){
+  var el=$('pcContList');if(!el||!PCED)return;
+  var ro=PCED.edita?'':' disabled';
+  var opt=function(v,l,sel){return '<option value="'+v+'"'+(sel!=null&&String(sel)===String(v)?' selected':'')+'>'+l+'</option>';};
+  el.innerHTML=PCED.contatos.map(function(c,i){
+    var dias='';for(var d=1;d<=31;d++)dias+=opt(d,d,c.nasc_dia);
+    var meses=PCMESES.map(function(m,k){return opt(k+1,m,c.nasc_mes);}).join('');
+    return '<div class="pccont" data-ci="'+i+'">'+
+      '<div class="pcch"><b>'+(i===0?'Contato principal':'Contato '+(i+1))+'</b>'+
+        (PCED.edita&&i>0?'<button type="button" class="dctl" data-cprin="'+i+'">Tornar principal</button>':'')+
+        (PCED.edita&&(PCED.contatos.length>1||c.id)?'<button type="button" class="dctl" data-cdel="'+i+'">Remover</button>':'')+'</div>'+
+      '<div class="mform inmodal">'+
+        '<div><label>Nome</label><input data-cf="nome"'+ro+' value="'+esc(c.nome||'')+'"></div>'+
+        '<div><label>Função</label><input data-cf="funcao"'+ro+' value="'+esc(c.funcao||'')+'" placeholder="Síndico, diretora, gerente..."></div>'+
+        '<div><label>Telefone</label><input data-cf="telefone"'+ro+' inputmode="tel" value="'+esc(c.telefone||'')+'"></div>'+
+        '<div><label>E-mail</label><input data-cf="email"'+ro+' type="email" value="'+esc(c.email||'')+'"></div>'+
+        '<div class="full"><label>Aniversário</label><div class="row pcnasc">'+
+          '<select data-cf="nasc_dia"'+ro+' aria-label="Dia">'+opt('','Dia',c.nasc_dia==null?'':null)+dias+'</select>'+
+          '<select data-cf="nasc_mes"'+ro+' aria-label="Mês">'+opt('','Mês',c.nasc_mes==null?'':null)+meses+'</select>'+
+          '<input data-cf="nasc_ano"'+ro+' inputmode="numeric" maxlength="4" placeholder="Ano (opcional)" value="'+esc(c.nasc_ano||'')+'">'+
+        '</div></div>'+
+      '</div></div>';
+  }).join('');
+  el.querySelectorAll('[data-cdel]').forEach(function(b){b.onclick=function(){
+    pcContLer();var i=+b.dataset.cdel,c=PCED.contatos[i];
+    if(c&&c.id&&!confirm('Remover '+(c.nome||'este contato')+' do parceiro? O registro de brinde dele também sai.'))return;
+    PCED.contatos.splice(i,1);if(!PCED.contatos.length)PCED.contatos=[{}];pcContRender();};});
+  el.querySelectorAll('[data-cprin]').forEach(function(b){b.onclick=function(){
+    pcContLer();var i=+b.dataset.cprin,c=PCED.contatos.splice(i,1)[0];PCED.contatos.unshift(c);pcContRender();};});
+}
+function pcLogoRender(){
+  var el=$('pcLogoBox');if(!el||!PCED)return;
+  var u=pcLogoUrl(PCED.logo);
+  el.innerHTML=(u?'<img src="'+esc(u)+'" alt="Logo">':'<span class="agr">Sem logo. No portal aparece a inicial do nome.</span>')+
+    (PCED.edita?(PCED.id?'<label class="btn pcfile">'+(u?'Trocar logo':'Enviar logo')+'<input type="file" id="pcLogoF" accept="image/png,image/jpeg,image/webp"></label>'+
+      (u?'<button type="button" class="dctl" id="pcLogoX">Tirar logo</button>':''):'<span class="agr">Salve o parceiro para enviar a logo.</span>'):'');
+  var f=$('pcLogoF');if(f)f.onchange=async function(){
+    var file=f.files[0];if(!file)return;
+    if(file.size>2097152){toast('Logo até 2 MB (PNG, JPG ou WEBP).');return;}
+    toast('Enviando logo...');
+    try{PCED.logo=await pcEnviarArquivo('logo',PCED.id,file);pcLogoRender();toast('Logo enviada. Clique em Salvar para gravar.');}
+    catch(e){toast(parcErro(e).replace('Não foi possível salvar: ','Não foi possível enviar a logo. '));}
+  };
+  var x=$('pcLogoX');if(x)x.onclick=function(){PCED.logo='';pcLogoRender();};
+}
+function pcArqRender(p){
+  var el=$('pcArqBox');if(!el||!PCED)return;
+  if(!PCED.id){el.innerHTML='<div class="empty">Salve o parceiro para anexar o contrato.</div>';return;}
+  p=p||PARC.lista.find(function(x){return x.id===PCED.id;})||{};
+  var arqs=p.arquivos||[],h=hojeISO();
+  var html=arqs.length?arqs.map(function(a){
+      var venc=a.vigencia_fim&&a.vigencia_fim<h;
+      return '<div class="pcarq">'+
+        '<div class="demn"><b>'+esc(a.nome)+'</b><span class="agr">'+esc(parcLab(PCARQTIPOS,a.tipo))+
+          (a.vigencia_fim?' · vigência até '+brDate(a.vigencia_fim):'')+' · '+pcTam(a.tamanho)+
+          ' · '+esc(a.enviado_por||'')+(a.enviado_em?' em '+brDate(String(a.enviado_em).slice(0,10)):'')+'</span></div>'+
+        (venc?'<span class="acst ac-x">Vencido</span>':'')+
+        '<button type="button" class="dctl" data-abx="'+a.id+'">Abrir</button>'+
+        (PCED.edita?'<button type="button" class="dctl" data-arm="'+a.id+'">Remover</button>':'')+
+      '</div>';}).join('')
+    :'<div class="empty">Nenhum contrato anexado.</div>';
+  if(PCED.edita){
+    html+='<div class="mform inmodal pcup">'+
+      '<div><label>Tipo</label><select id="pcArqTipo">'+PCARQTIPOS.map(function(t){return '<option value="'+t[0]+'">'+t[1]+'</option>';}).join('')+'</select></div>'+
+      '<div><label>Vigência até (opcional)</label><input type="date" id="pcArqFim"></div>'+
+      '<div class="full"><label>Arquivo (PDF ou imagem, até 15 MB)</label><input type="file" id="pcArqF" accept="application/pdf,image/*,.doc,.docx"></div>'+
+      '<div class="full"><button type="button" class="btn primary" id="pcArqEnv">Anexar</button></div>'+
+    '</div>';
+  }
+  el.innerHTML=html;
+  el.querySelectorAll('[data-abx]').forEach(function(b){b.onclick=async function(){
+    try{var r=await waFn('parceiros-arquivo-assinar',{acao:'baixar',arquivo_id:b.dataset.abx});window.open(r.url,'_blank');}
+    catch(e){toast('Não foi possível abrir o arquivo.');}};});
+  el.querySelectorAll('[data-arm]').forEach(function(b){b.onclick=async function(){
+    var a=arqs.find(function(x){return x.id===b.dataset.arm;});
+    if(!a||!confirm('Remover "'+a.nome+'" da lista de arquivos deste parceiro?'))return;
+    try{await parcRpc('parceiros_arquivo_remover',{p_id:a.id});await pcRecarregar();pcArqRender();toast('Arquivo removido.');}
+    catch(e){toast(parcErro(e));}};});
+  var env=$('pcArqEnv');if(env)env.onclick=async function(){
+    var file=$('pcArqF').files[0];
+    if(!file){toast('Escolha o arquivo do contrato.');return;}
+    if(file.size>15728640){toast('Arquivo maior que 15 MB.');return;}
+    env.disabled=true;toast('Enviando '+file.name+'...');
+    try{
+      var path=await pcEnviarArquivo('upload',PCED.id,file);
+      await parcRpc('parceiros_arquivo_registrar',{p_parceiro_id:PCED.id,p:{path:path,nome:file.name,mime:file.type||'',
+        tamanho:file.size,tipo:$('pcArqTipo').value,vigencia_fim:$('pcArqFim').value||''}});
+      await pcRecarregar();pcArqRender();toast('Contrato anexado.');
+    }catch(e){env.disabled=false;toast(parcErro(e).replace('Não foi possível salvar: ','Não foi possível anexar. '));}
+  };
+}
+async function pcRecarregar(){
+  PARC.lista=(await parcRpc('parceiros_lista'))||[];
+  if(tab==='parceiros')renderParceiros();
 }
 async function parcSalvar(id){
   var btn=$('pc_save');if(btn.disabled)return;btn.disabled=true;
   var v=function(k){return $(k).value.trim();};
-  var p={id:id||'',tipo:$('pc_tipo').value,nome:v('pc_nome'),endereco:v('pc_end'),contato_nome:v('pc_cont'),
-    contato_funcao:v('pc_fun'),telefone:v('pc_tel'),email:v('pc_email'),divulgacao:$('pc_div').value,
-    responsavel_id:$('pc_resp').value,status:$('pc_st').value,obs:$('pc_obs').value.trim()};
-  if(!p.nome){toast('Escreva o nome do parceiro.');btn.disabled=false;return;}
+  pcContLer();
+  var contatos=PCED.contatos.filter(function(c){return c&&(c.nome||'').trim();});
+  var semNome=PCED.contatos.filter(function(c){return c&&!(c.nome||'').trim()&&(c.telefone||c.email||c.nasc_dia||c.nasc_mes);});
+  if(semNome.length){toast('Tem contato sem nome. Escreva o nome ou remova o contato.');pcAba('contatos');btn.disabled=false;return;}
+  for(var i=0;i<contatos.length;i++){
+    var c=contatos[i];
+    if(!!c.nasc_dia!==!!c.nasc_mes){toast('Aniversário de '+c.nome+': escolha dia e mês.');pcAba('contatos');btn.disabled=false;return;}
+    if(c.nasc_ano&&(c.nasc_ano<1900||c.nasc_ano>new Date().getFullYear())){toast('Ano de nascimento de '+c.nome+' inválido.');pcAba('contatos');btn.disabled=false;return;}
+    if(c.nasc_dia&&!c.nasc_mes)c.nasc_ano=null;
+  }
+  var c0=contatos[0]||{};
+  var p={id:id||'',tipo:$('pc_tipo').value,nome:v('pc_nome'),endereco:v('pc_end'),contato_nome:c0.nome||'',
+    contato_funcao:c0.funcao||'',telefone:c0.telefone||'',email:c0.email||'',divulgacao:$('pc_div').value,
+    responsavel_id:$('pc_resp').value,status:$('pc_st').value,obs:$('pc_obs').value.trim(),
+    contatos:contatos.map(function(c){return {id:c.id||'',nome:c.nome,funcao:c.funcao||'',telefone:c.telefone||'',email:c.email||'',
+      nasc_dia:c.nasc_dia||'',nasc_mes:c.nasc_mes||'',nasc_ano:c.nasc_ano||''};}),
+    portal:{publicar:$('pc_pub').checked,beneficio:v('pc_ben'),para_quem:v('pc_pq'),categoria:$('pc_cat').value,
+      descricao:v('pc_desc'),como_usar:v('pc_como'),validade:$('pc_val').value,ordem:v('pc_ord')||0,
+      endereco:v('pc_pend'),whatsapp:v('pc_pwa'),instagram:v('pc_pig'),site:v('pc_psite'),logo_path:PCED.logo||''}};
+  if(!p.nome){toast('Escreva o nome do parceiro.');pcAba('dados');btn.disabled=false;return;}
   try{
-    await parcRpc('parceiros_salvar',{p:p});
-    PARC.lista=(await parcRpc('parceiros_lista'))||[];
+    var novoId=await parcRpc('parceiros_salvar',{p:p});
+    await pcRecarregar();
     loadParcOpcoes(true);
+    ANIV.ts=0;
+    if(!id&&novoId){parcAbrir(novoId,PCED.aba==='dados'?'contrato':PCED.aba);toast('Parceiro criado. Agora dá para anexar o contrato e a logo.');return;}
     uiModalClose();
-    toast('Parceiro salvo.');
-    renderParceiros();
+    toast(p.portal.publicar&&!p.portal.beneficio?'Parceiro salvo. Para aparecer no portal, falta escrever o benefício.':'Parceiro salvo.');
   }catch(e){toast(parcErro(e));btn.disabled=false;}
+}
+
+/* ---- aniversários: alerta no Início e lista completa ---- */
+var ANIV={ts:0,lista:[],un:''};
+function anivRow(a,comBrinde){
+  var wl=waLink(a.telefone);
+  var sub=[a.funcao,a.parceiro,brDate(a.data).slice(0,5),a.idade?'faz '+a.idade+' anos':''].filter(Boolean).join(' · ');
+  var b=a.brinde;
+  return '<div class="drow anivrow">'+
+    '<span class="dh'+(a.dias<0&&!b?' late':'')+'">'+esc(pcQuando(a.dias))+'</span>'+
+    '<span class="dn">'+esc(a.nome)+'<span class="dsub">'+esc(sub)+
+      (b?' · brinde entregue '+brDate(b.entregue_em).slice(0,5)+(b.entregue_por?' por '+esc(String(b.entregue_por).split(' ')[0]):''):'')+'</span></span>'+
+    (wl?'<a class="wa" target="_blank" rel="noopener" href="'+wl+'" aria-label="WhatsApp">'+WAICO+'</a>':'<span></span>')+
+    (comBrinde&&podeEditar('parceiros')?(b?'<button type="button" class="dctl" data-brx="'+a.contato_id+'" data-bano="'+a.ano+'">Desfazer</button>'
+       :'<button type="button" class="dbtn" data-brk="'+a.contato_id+'" data-bano="'+a.ano+'">Brinde entregue</button>'):'')+
+  '</div>';
+}
+function anivBind(root,depois){
+  root.querySelectorAll('[data-brk],[data-brx]').forEach(function(b){b.onclick=async function(e){
+    e.stopPropagation();b.disabled=true;
+    try{
+      await parcRpc('parceiros_brinde_marcar',{p_contato_id:b.dataset.brk||b.dataset.brx,p_ano:+b.dataset.bano,
+        p_entregue:!!b.dataset.brk,p_obs:null});
+      ANIV.ts=0;toast(b.dataset.brk?'Brinde registrado.':'Registro de brinde desfeito.');
+      if(depois)depois();
+    }catch(err){b.disabled=false;toast(parcErro(err));}
+  };});
+}
+async function anivHomeFill(){
+  var el=$('anivHome');if(!el)return;
+  if(!podeVer('parceiros')){el.innerHTML='';return;}
+  try{
+    if(Date.now()-ANIV.ts>300000||ANIV.un!==UNIDADE){
+      ANIV.lista=(await parcRpc('parceiros_aniversarios',{p_atras:7,p_dias:7}))||[];ANIV.ts=Date.now();ANIV.un=UNIDADE;
+    }
+  }catch(e){el.innerHTML='';return;}
+  el=$('anivHome');if(!el)return;
+  var pend=ANIV.lista.filter(function(a){return !a.brinde;});
+  if(!pend.length){el.innerHTML='';return;}
+  var hoje=pend.filter(function(a){return a.dias===0;}).length;
+  el.innerHTML='<div class="ibox warn anivbox"><div class="itx"><b>'+pend.length+' aniversário'+(pend.length>1?'s':'')+' de parceiro'+
+      (pend.length>1?'s':'')+(hoje?' ('+hoje+' hoje)':'')+' sem brinde registrado</b>'+
+    '<p>Contatos de parceiros ativos que fazem aniversário nos próximos 7 dias ou fizeram nos últimos 7. Entregou o brinde? Registre aqui.</p>'+
+    '<div class="anivlist">'+pend.map(function(a){return anivRow(a,true);}).join('')+'</div></div></div>';
+  anivBind(el,anivHomeFill);
+}
+async function pcAbrirAniversarios(){
+  uiModal('Aniversários de parceiros','Parcerias · '+UN().curto,'<div class="loading">Carregando...</div>','<button class="btn" id="pcAnX">Fechar</button>');
+  $('pcAnX').onclick=uiModalClose;
+  var l;
+  try{l=(await parcRpc('parceiros_aniversarios',{p_atras:30,p_dias:365}))||[];}
+  catch(e){$('gmbody').innerHTML='<div class="empty">'+esc(parcErro(e))+'</div>';return;}
+  var semData=0;PARC.lista.forEach(function(p){if(p.status!=='ativo')return;(p.contatos||[]).forEach(function(c){if(!c.nasc_mes)semData++;});});
+  var grupos={},ord=[];
+  l.forEach(function(a){var k=a.dias<0?'_passados':String(a.data).slice(0,7);if(!grupos[k]){grupos[k]=[];ord.push(k);}grupos[k].push(a);});
+  var h=semData?'<div class="rnote" style="margin:0 0 10px">'+semData+' contato'+(semData>1?'s':'')+' de parceiros ativos sem aniversário cadastrado.</div>':'';
+  if(!l.length)h+='<div class="empty">Nenhum aniversário cadastrado nos contatos dos parceiros ativos.</div>';
+  ord.forEach(function(k){
+    var tit=k==='_passados'?'Últimos 30 dias':PCMESES[+k.slice(5,7)-1]+' de '+k.slice(0,4);
+    h+='<div class="repdia">'+esc(tit.charAt(0).toUpperCase()+tit.slice(1))+' <span>'+grupos[k].length+'</span></div>'+
+      grupos[k].map(function(a){return anivRow(a,a.dias<=7);}).join('');
+  });
+  $('gmbody').innerHTML=h;
+  anivBind($('gmbody'),function(){pcAbrirAniversarios();anivHomeFill();});
+}
+
+/* ---- portal de benefícios: link e situação dos parceiros ---- */
+function pcAbrirPortal(){
+  var url=pcPortalUrl(),h=hojeISO();
+  var at=PARC.lista.filter(function(p){return p.status==='ativo';});
+  var sit=function(p){var t=p.portal||{};
+    if(!t.publicar)return ['Não publicado','ac-r'];
+    if(!(t.beneficio||'').trim())return ['Falta o benefício','ac-w'];
+    if(t.validade&&t.validade<h)return ['Validade vencida','ac-w'];
+    return ['No portal','ac-k'];};
+  var no=at.filter(function(p){return sit(p)[0]==='No portal';}).length;
+  var body='<div class="mform inmodal"><div class="full"><label>Link do portal da unidade</label>'+
+      '<div class="row"><input id="pcPurl" readonly value="'+esc(url)+'"><button type="button" class="btn" id="pcPcopy">Copiar</button>'+
+      '<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">Abrir</a></div></div></div>'+
+    '<div class="rnote" style="margin:8px 0 12px">'+no+' de '+at.length+' parceiros ativos aparecem hoje no portal. Para publicar, abra o parceiro e use a aba Portal.</div>'+
+    at.map(function(p){var s=sit(p);
+      return '<div class="demrow" data-pcp="'+p.id+'"><div class="demn"><b>'+esc(p.nome)+'</b><span class="agr">'+
+        esc(((p.portal||{}).beneficio)||'sem benefício escrito')+'</span></div><span class="acst '+s[1]+'">'+s[0]+'</span></div>';}).join('');
+  uiModal('Portal de benefícios','Parcerias · '+UN().curto,body,'<button class="btn" id="pcPX">Fechar</button>');
+  $('pcPX').onclick=uiModalClose;
+  $('pcPcopy').onclick=function(){
+    var i=$('pcPurl');i.select();
+    (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast('Link copiado.');},
+      function(){try{document.execCommand('copy');toast('Link copiado.');}catch(e){toast('Copie o link manualmente.');}});
+  };
+  document.querySelectorAll('[data-pcp]').forEach(function(el){el.onclick=function(){parcAbrir(el.dataset.pcp,'portal');};});
 }
 
 /* ---------- Duvidas frequentes (tela propria) ---------- */

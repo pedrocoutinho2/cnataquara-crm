@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clube de benefícios CNA</title>
+<meta name="description" content="Parceiros da escola CNA e os benefícios de cada um.">
+<!-- Portal de parceiros (clube de benefícios) · 09/12/2026
+     Página pública, uma por unidade: /clube/?u=<slug de crm_unidades>.
+     Lê só a RPC portal_parceiros (anon), que devolve parceiro ativo, publicado, com benefício e na validade.
+     Nada de contato, telefone pessoal, contrato ou observação passa por aqui.
+     Nome da unidade vem do banco. Endereço e telefone da unidade NÃO entram nesta página (regra de 10/09/2026). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#E6143C; --redDark:#A30E2A; --blue:#19408B; --blueDark:#142F66;
+  --white:#FFFFFF; --ink:#1A1A1A; --gray:#5A5A5A; --line:#E4E4E7; --surface:#F7F7F9;
+  --pastelRed:#FDECEF; --pastelBlue:#EAF0FA; --muted:#8A8A8E;
+  --display:'Poppins',system-ui,-apple-system,sans-serif;
+  --body:'Inter',system-ui,-apple-system,sans-serif;
+  --r-sm:8px; --r-md:10px; --r-lg:14px; --r-pill:999px;
+  --shadow-2:0 2px 10px rgba(26,26,26,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+a{color:inherit}
+.top{background:var(--white);border-bottom:1px solid var(--line)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+.topin{display:flex;align-items:center;gap:14px;padding:14px 0}
+.topin img{width:96px;display:block}
+.topin span{font-family:var(--display);font-weight:600;color:var(--blue);font-size:14px}
+.hero{padding:34px 0 20px}
+.hero h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,5vw,40px);line-height:1.15;margin:0 0 8px;color:var(--ink)}
+.hero h1 em{font-style:normal;color:var(--red)}
+.hero p{margin:0;color:var(--gray);max-width:620px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 18px}
+.bar input{flex:1 1 220px;min-width:0;border:1px solid var(--line);border-radius:var(--r-pill);padding:10px 16px;font:inherit;background:var(--white)}
+.bar input:focus{outline:2px solid var(--blue);outline-offset:1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--white);color:var(--gray);border-radius:var(--r-pill);padding:7px 13px;font:600 13px var(--display);cursor:pointer}
+.chip.on{background:var(--blue);border-color:var(--blue);color:var(--white)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding-bottom:40px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-2);padding:18px;display:flex;flex-direction:column;gap:10px}
+.chead{display:flex;gap:12px;align-items:center}
+.logo{width:56px;height:56px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--white);object-fit:contain;flex:none}
+.mono{width:56px;height:56px;border-radius:var(--r-md);background:var(--pastelBlue);color:var(--blue);display:flex;align-items:center;justify-content:center;font:700 22px var(--display);flex:none}
+.cname{font:600 16px/1.25 var(--display);margin:0}
+.ccat{font-size:12px;color:var(--muted);margin-top:2px}
+.ben{background:var(--pastelRed);color:var(--redDark);border-radius:var(--r-md);padding:10px 12px;font:700 17px/1.3 var(--display)}
+.pq{font-size:13px;color:var(--blue);font-weight:600}
+.txt{font-size:14px;color:var(--gray);white-space:pre-line}
+.txt b{color:var(--ink)}
+.como{font-size:13.5px;border-top:1px dashed var(--line);padding-top:10px;white-space:pre-line}
+.como strong{display:block;font:600 12px var(--display);color:var(--ink);text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px}
+.meta{font-size:12.5px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
+.act{border:1px solid var(--line);border-radius:var(--r-pill);padding:6px 12px;font:600 12.5px var(--display);text-decoration:none;color:var(--blue);background:var(--white)}
+.act:hover{background:var(--pastelBlue)}
+.vazio{background:var(--white);border:1px dashed var(--line);border-radius:var(--r-lg);padding:34px 20px;text-align:center;color:var(--gray)}
+.rod{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--muted);font-size:12.5px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.hero{padding:24px 0 12px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap topin"><img id="logo" alt="CNA"><span id="unid"></span></div></header>
+<main class="wrap">
+  <section class="hero">
+    <h1>Clube de benefícios <em id="hnome">CNA</em></h1>
+    <p>Parceiros da escola e as vantagens que cada um oferece. Veja quem tem direito e como usar em cada cartão.</p>
+  </section>
+  <div class="bar" id="bar" hidden>
+    <label class="sr" for="q">Buscar parceiro</label>
+    <input id="q" type="search" placeholder="Buscar parceiro ou benefício">
+    <div class="chips" id="chips"></div>
+  </div>
+  <div id="lista"><div class="vazio">Carregando parceiros...</div></div>
+</main>
+<footer class="wrap rod">Os benefícios são oferecidos pelos parceiros e podem mudar. Confirme as condições com o estabelecimento antes de usar.</footer>
+<script>
+var SUPA_URL='https://gpnwmsnayrqjcmhqrtpx.supabase.co';
+/* chave anon pública do projeto (mesma do CRM). Esta página só chama a RPC portal_parceiros. */
+var KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdwbndtc25heXJxamNtaHFydHB4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNjY4NTEsImV4cCI6MjEwMDg0Mjg1MX0.xQARkaQ9kPmVwqMM5ixfUCHP6cmEHOtI2eqVWFEjlrw';
+var LOGO='data:image/png;base64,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';
+var ST={lista:[],cat:'',q:''};
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fmt(s){return esc(s).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/_([^_\n]+)_/g,'<i>$1</i>').replace(/~([^~\n]+)~/g,'<s>$1</s>');}
+function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+function brDate(s){return s?String(s).slice(0,10).split('-').reverse().join('/'):'';}
+function waLink(v){var d=String(v||'').replace(/\D/g,'');if(!d)return null;if((d.length===10||d.length===11)&&d.slice(0,2)!=='55')d='55'+d;return 'https://wa.me/'+d;}
+function igLink(v){v=String(v||'').trim();if(!v)return null;if(/^https?:\/\//i.test(v))return v;return 'https://instagram.com/'+v.replace(/^@/,'').replace(/[^A-Za-z0-9._]/g,'');}
+function siteLink(v){v=String(v||'').trim();if(!v)return null;if(!/^https?:\/\//i.test(v))v='https://'+v;return /^https?:\/\/[^\s"'<>]+$/i.test(v)?v:null;}
+function mapLink(v){return v?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(v):null;}
+function logoUrl(p){return p?SUPA_URL+'/storage/v1/object/public/parceiros-portal/'+String(p).split('/').map(encodeURIComponent).join('/'):'';}
+function card(p){
+  var ini=(String(p.nome||'?').trim().charAt(0)||'?').toUpperCase();
+  var acts=[];
+  var w=waLink(p.whatsapp),ig=igLink(p.instagram),st=siteLink(p.site),mp=mapLink(p.endereco);
+  if(w)acts.push('<a class="act" target="_blank" rel="noopener" href="'+esc(w)+'">WhatsApp</a>');
+  if(ig)acts.push('<a class="act" target="_blank" rel="noopener" href="'+esc(ig)+'">Instagram</a>');
+  if(st)acts.push('<a class="act" target="_blank" rel="noopener" href="'+esc(st)+'">Site</a>');
+  if(mp)acts.push('<a class="act" target="_blank" rel="noopener" href="'+esc(mp)+'">Como chegar</a>');
+  return '<article class="card">'+
+    '<div class="chead">'+(p.logo_path?'<img class="logo" loading="lazy" src="'+esc(logoUrl(p.logo_path))+'" alt="Logo '+esc(p.nome)+'">':'<div class="mono" aria-hidden="true">'+esc(ini)+'</div>')+
+      '<div><h2 class="cname">'+esc(p.nome)+'</h2>'+(p.categoria?'<div class="ccat">'+esc(p.categoria)+'</div>':'')+'</div></div>'+
+    '<div class="ben">'+fmt(p.beneficio)+'</div>'+
+    (p.para_quem?'<div class="pq">Para: '+esc(p.para_quem)+'</div>':'')+
+    (p.descricao?'<div class="txt">'+fmt(p.descricao)+'</div>':'')+
+    (p.como_usar?'<div class="como"><strong>Como usar</strong>'+fmt(p.como_usar)+'</div>':'')+
+    ((p.endereco||p.validade)?'<div class="meta">'+[p.endereco?esc(p.endereco):'',p.validade?'Válido até '+brDate(p.validade):''].filter(Boolean).join(' · ')+'</div>':'')+
+    (acts.length?'<div class="acts">'+acts.join('')+'</div>':'')+
+  '</article>';
+}
+function render(){
+  var cats=[];ST.lista.forEach(function(p){if(p.categoria&&cats.indexOf(p.categoria)<0)cats.push(p.categoria);});
+  cats.sort(function(a,b){return a.localeCompare(b,'pt-BR');});
+  $('chips').innerHTML=cats.length>1?['<button class="chip'+(ST.cat===''?' on':'')+'" data-c="">Todos</button>'].concat(cats.map(function(c){
+    return '<button class="chip'+(ST.cat===c?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>';})).join(''):'';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-c]'),function(b){b.onclick=function(){ST.cat=b.getAttribute('data-c');render();};});
+  var q=norm(ST.q.trim());
+  var l=ST.lista.filter(function(p){
+    if(ST.cat&&p.categoria!==ST.cat)return false;
+    if(q&&norm([p.nome,p.categoria,p.beneficio,p.para_quem,p.descricao].join(' ')).indexOf(q)<0)return false;
+    return true;
+  });
+  $('lista').innerHTML=l.length?'<div class="grid">'+l.map(card).join('')+'</div>'
+    :'<div class="vazio">'+(ST.lista.length?'Nenhum parceiro encontrado com essa busca.':'Em breve, os parceiros desta escola aparecem aqui.')+'</div>';
+}
+async function iniciar(){
+  $('logo').src=LOGO;
+  var u=new URLSearchParams(location.search).get('u')||'';
+  if(!/^[a-z0-9-]{2,40}$/.test(u)){$('lista').innerHTML='<div class="vazio">Link incompleto. Peça o link do clube de benefícios na sua escola CNA.</div>';return;}
+  try{
+    var r=await fetch(SUPA_URL+'/rest/v1/rpc/portal_parceiros',{method:'POST',
+      headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify({p_unidade:u})});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    var j=await r.json();
+    if(!j||!j.ok){$('lista').innerHTML='<div class="vazio">Escola não encontrada. Confira o link.</div>';return;}
+    var nome='CNA '+j.unidade.nome;
+    document.title='Clube de benefícios · '+nome;
+    $('hnome').textContent=nome;$('unid').textContent='Clube de benefícios';
+    ST.lista=j.parceiros||[];
+    if(ST.lista.length)$('bar').hidden=false;
+    $('q').oninput=function(e){ST.q=e.target.value;render();};
+    render();
+  }catch(e){$('lista').innerHTML='<div class="vazio">Não foi possível carregar os parceiros agora. Tente de novo em alguns minutos.</div>';}
+}
+iniciar();
+</script>
+</body>
+</html>
