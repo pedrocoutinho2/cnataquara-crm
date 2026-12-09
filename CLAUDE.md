@@ -707,3 +707,25 @@ Dois mecanismos, conforme o destino do texto. Patch: `qa/patch-formatacao-texto.
 - **Exibição**: `waFmt(textoCru)` escapa e converte a marcação (mensagens, notas, "Ata completa"; aceita
   `**x**` também). `waSemMarca` tira marcadores na prévia da lista. `waNegrito` ficou só por compatibilidade.
 - Fora de propósito: `imp_txt` (importação colada) e `rev_dec`/`rev_pend` (uma linha = um item).
+
+## Parcerias: contatos, aniversário, brinde, contrato e portal (09/12/2026)
+
+- **Contatos**: `crm_parceiros_contatos` (vários por parceiro; `nasc_dia`, `nasc_mes`, `nasc_ano` opcional;
+  `principal`). `parceiros_salvar` aceita `contatos` (array, o primeiro é o principal; quem não vier é apagado)
+  e espelha o principal em `crm_parceiros.contato_nome/contato_funcao/telefone/email`, que a lista, a busca
+  e o vínculo do lead continuam usando. RLS sem policy, só RPC com token.
+- **Aniversário e brinde**: `parceiros_aniversarios(p_token, p_atras, p_dias)` (só parceiro ativo; 29/02 cai
+  em 28/02 no ano não bissexto) e `parceiros_brinde_marcar` (`crm_parceiros_brindes`, um por contato por
+  ano). Alerta no Início, nas duas vistas (`#anivHome`, `anivHomeFill`, cache de 5 min em `ANIV`): de 7 dias
+  antes a 7 depois, só sem brinde. Lista anual no botão "Aniversários" da tela Parcerias.
+- **Contrato**: bucket **privado** `parceiros`, sem policy para anon. Upload e leitura só por URL assinada da
+  Edge Function `parceiros-arquivo-assinar` (`verify_jwt` true, token de sessão; RPCs
+  `parceiros_arquivo_preparar` e `parceiros_arquivo_caminho` só para service_role). Depois do upload o front
+  chama `parceiros_arquivo_registrar`, que confere prefixo `<unidade>/<parceiro>/` e se o objeto existe.
+  Remoção é lógica (`removido_em`). Selo "Contrato vencido" / "vence dd/mm" (30 dias) na lista.
+- **Portal de benefícios**: campos `portal_*` em `crm_parceiros` (aba Portal do modal). Logo no bucket
+  público `parceiros-portal` (PNG/JPG/WEBP, 2 MB), também por URL assinada. Página pública
+  `clube/index.html` → `crm.cnataquara.com.br/clube/?u=<slug>`, lê só `portal_parceiros(p_unidade)` (anon):
+  parceiro ativo + `portal_publicar` + benefício escrito + dentro da validade, sem contato pessoal.
+  A página não mostra endereço nem telefone da unidade.
+- SQL: `sql/20261209180808_*` e `sql/20261209180908_*`. Teste: `qa/parcerias-aniversario-portal.test.mjs`.
