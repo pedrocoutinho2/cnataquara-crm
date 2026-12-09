@@ -729,3 +729,23 @@ Dois mecanismos, conforme o destino do texto. Patch: `qa/patch-formatacao-texto.
   parceiro ativo + `portal_publicar` + benefício escrito + dentro da validade, sem contato pessoal.
   A página não mostra endereço nem telefone da unidade.
 - SQL: `sql/20261209180808_*` e `sql/20261209180908_*`. Teste: `qa/parcerias-aniversario-portal.test.mjs`.
+
+## Mural em rede (09/12/2026)
+
+- Comunicados e promoções do Mural (`crm_avisos`) podem ser compartilhados entre
+  unidades. **Só admin**, e admin em CADA unidade envolvida (checado no servidor
+  por `crm_avisos_admin_rede`). Coordenação e demais papéis seguem editando só o
+  mural da própria unidade, pelo REST de sempre.
+- Cada unidade tem a própria linha; versões compartilhadas têm o mesmo
+  `grupo_id` (único por `grupo_id, unidade`). Ajuste pontual = editar só a versão
+  de uma unidade. Sobrou uma versão no grupo, o trigger `z_avisos_grupo_limpa`
+  zera o `grupo_id`.
+- Escrita entre unidades só por RPC com token: `crm_avisos_rede`,
+  `crm_avisos_salvar_rede` (salva e aplica nas unidades de `p_unidades`, cria
+  cópia onde não existe), `crm_avisos_remover_versao`. Unidade fora de
+  `p_unidades` não é tocada.
+- No modal, "Aplicar este conteúdo também em" vem com as unidades cuja versão é
+  igual; versão ajustada fica de fora até o admin incluir.
+- SQL: `sql/20261209180851_crm_avisos_mural_rede.sql`. Patch:
+  `qa/patch-mural-rede.py`. Teste: `qa/mural-rede.test.mjs` (7 casos).
+- `crm_avisos` continua com `anon_all` (dívida nº 1); nada novo nasceu aberto.

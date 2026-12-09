@@ -829,6 +829,12 @@ table.tmap td.thr,table.tmap th.thr{width:112px;min-width:112px;max-width:112px;
 .promo .pv{font-size:11.5px;color:var(--gray);margin-top:8px}
 .promo .pbtns{display:flex;gap:6px;margin-top:10px}
 .promo .pbtns .btn{padding:4px 10px;font-size:11.5px}
+/* mural em rede (09/12/2026) */
+.avrede{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.avrede .avver{display:flex;flex-direction:column;gap:6px;margin:4px 0 6px}
+.avrede .avvl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 10px;background:var(--surface);font-size:12.5px}
+.avrede .avvm{color:var(--gray);font-size:11.5px}
+.avrede .avvl .btn{padding:3px 9px;font-size:11.5px}
 .tag{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;background:var(--blueSolid);color:var(--onColor);border-radius:var(--r-pill);padding:2.5px 8px}
 .tag.red{background:var(--redSolid)}
 .tag.gray{background:#B9B9BE}
@@ -11174,6 +11180,7 @@ function renderMural(){
       h+='<div class="promo'+(a.destaque?' hot':'')+'" style="'+(fora?'opacity:.55':'')+'">'+
         '<div class="pt">'+esc(a.titulo)+
           (a.tipo==='promocao'?'<span class="tag red">Promo\u00e7\u00e3o</span>':'<span class="tag">Aviso</span>')+
+          (adm&&a.grupo_id?'<span class="tag" title="Compartilhado com outras unidades">Rede</span>':'')+
           (fora?'<span class="tag gray">'+(a.ativo?'Fora de vig\u00eancia':'Inativo')+'</span>':'')+
         '</div>'+
         (a.corpo?'<div class="pb rich">'+rtView(a.corpo)+'</div>':'')+
@@ -11196,10 +11203,11 @@ function renderMural(){
 }
 
 /* --- aviso: cadastro e edicao sempre em modal --- */
-function avisoAbrir(id){
+function avisoAbrir(id,outra){
   if(!podeEditar('mural'))return;
-  mEdit={tipo:'aviso',id:id||null};
-  const a=id?(MURAL.avisos||[]).find(function(x){return x.id===id;}):null;
+  mEdit={tipo:'aviso',id:id||null,outra:outra||null};
+  AVREDE=null;delete UIPICK.av_un;
+  const a=outra||(id?(MURAL.avisos||[]).find(function(x){return x.id===id;}):null);
   const g=function(k,d){return a&&a[k]!=null?a[k]:d;};
   const body='<div class="mform inmodal">'+
     '<div class="full"><label>T\u00edtulo</label><input id="av_titulo" value="'+esc(g('titulo',''))+'" placeholder="Ex.: Matr\u00edcula com taxa zero at\u00e9 sexta"></div>'+
@@ -11212,13 +11220,18 @@ function avisoAbrir(id){
     '<div><label>Fim da vig\u00eancia (vazio = sem prazo)</label><input id="av_fim" type="date" value="'+g('vigencia_fim','')+'"></div>'+
     '<div class="full row"><label style="margin:0"><input type="checkbox" id="av_destaque"'+(g('destaque',false)?' checked':'')+'> Destacar no topo</label>'+
       '<label style="margin:0 0 0 16px"><input type="checkbox" id="av_ativo"'+(g('ativo',true)?' checked':'')+'> Ativo</label></div>'+
+    (avisoRedePode()?'<div class="full avrede" id="av_rede"><div class="pkhint">Carregando unidades da rede...</div></div>':'')+
   '</div>';
   const foot='<button class="btn primary" id="av_save">Salvar</button>'+
     '<button class="btn" id="av_cancel">Cancelar</button>'+
-    (id?'<div class="spacer"></div><button class="btn danger" id="av_del">Excluir</button>':'');
-  uiModal(id?'Editar aviso':'Novo aviso','Mural \u00b7 promo\u00e7\u00f5es e avisos do per\u00edodo',body,foot,function(){mEdit=null;});
+    (outra?'<div class="spacer"></div><button class="btn danger" id="av_del">Remover desta unidade</button>':
+     id?'<div class="spacer"></div><button class="btn danger" id="av_del">Excluir</button>':'');
+  uiModal(outra?'Ajustar aviso \u00b7 '+(outra.unidade_nome||outra.unidade):(id?'Editar aviso':'Novo aviso'),
+    outra?'Muda s\u00f3 a vers\u00e3o desta unidade, a menos que voc\u00ea aplique em outras abaixo':'Mural \u00b7 promo\u00e7\u00f5es e avisos do per\u00edodo',
+    body,foot,function(){mEdit=null;AVREDE=null;});
   $('av_cancel').onclick=uiModalClose;
-  if($('av_del'))$('av_del').onclick=function(){avisoExcluir(id);};
+  if($('av_del'))$('av_del').onclick=function(){outra?avisoRemoverVersao(outra):avisoExcluir(id);};
+  if(avisoRedePode())avisoRedeCarregar(a);
   $('av_save').onclick=avisoSalvar;
   uiFoco('av_titulo');
 }
@@ -11239,6 +11252,20 @@ async function avisoSalvar(){
     };
     if(!body.titulo){toast('Coloque um t\u00edtulo.');btn.disabled=false;return;}
     if(body.vigencia_fim&&body.vigencia_fim<body.vigencia_inicio){toast('A data final \u00e9 anterior \u00e0 inicial.');btn.disabled=false;return;}
+    if(mEdit&&(mEdit.outra||(AVREDE&&avisoRedePode()))){
+      const slugs=uiPickVal('av_un').map(function(n){
+        const u=((AVREDE&&AVREDE.unidades)||[]).find(function(x){return x.nome===n;});return u?u.slug:null;
+      }).filter(Boolean);
+      const dados=Object.assign({},body);delete dados.atualizado_em;
+      const r=await api('/rpc/crm_avisos_salvar_rede',{method:'POST',body:JSON.stringify(
+        {p_token:sessTok(),p_id:mEdit.id,p_dados:dados,p_unidades:slugs})});
+      const onde=mEdit.outra?(mEdit.outra.unidade_nome||mEdit.outra.unidade):'';
+      const extra=(r&&(r.criadas||r.atualizadas))?' Tamb\u00e9m em: '+uiPickValNomes(slugs)+'.':'';
+      uiModalClose();
+      toast((onde?'Ajuste salvo em '+onde+'.':'Aviso salvo.')+extra);
+      openMural();
+      return;
+    }
     if(mEdit&&mEdit.id){
       const r=await api('/crm_avisos?id=eq.'+mEdit.id,{method:'PATCH',body:JSON.stringify(body)});
       const i=MURAL.avisos.findIndex(function(x){return x.id===mEdit.id;});
@@ -11251,18 +11278,112 @@ async function avisoSalvar(){
     uiModalClose();
     toast('Aviso salvo.');
     renderMural();
-  }catch(e){toast('Erro ao salvar: '+(e&&e.message?e.message:e));btn.disabled=false;}
+  }catch(e){toast(avisoErro(e));btn.disabled=false;}
 }
 
 async function avisoExcluir(id){
   if(!id||!podeEditar('mural'))return;
-  if(!confirm('Excluir este item do mural?'))return;
+  const ax=(MURAL.avisos||[]).find(function(x){return x.id===id;});
+  if(!confirm(ax&&ax.grupo_id?'Excluir este item do mural desta unidade? As outras unidades continuam com a vers\u00e3o delas.':'Excluir este item do mural?'))return;
   try{await api('/crm_avisos?id=eq.'+id,{method:'DELETE'});}
   catch(e){toast('N\u00e3o foi poss\u00edvel excluir.');return;}
   MURAL.avisos=(MURAL.avisos||[]).filter(function(x){return x.id!==id;});
   uiModalClose();
   toast('Aviso exclu\u00eddo.');
   renderMural();
+}
+
+/* ---------- Mural em rede (09/12/2026) ----------
+   So admin compartilha entre unidades. Cada unidade tem a propria linha;
+   versoes compartilhadas tem o mesmo grupo_id. O servidor confere admin em
+   CADA unidade envolvida (crm_avisos_admin_rede). */
+let AVREDE=null;   /* {unidades:[{slug,nome}],versoes:[],sem:0,un:slug} */
+const AV_CAMPOS=['titulo','tipo','corpo','destaque','ativo','ordem','vigencia_inicio','vigencia_fim'];
+function avisoRedePode(){return isAdmin()&&multiUnidade();}
+function avisoIgual(a,b){
+  return AV_CAMPOS.every(function(k){
+    const x=a[k]==null?'':String(a[k]),y=b[k]==null?'':String(b[k]);return x===y;
+  });
+}
+function avisoVig(a){return brDate(a.vigencia_inicio)+(a.vigencia_fim?' até '+brDate(a.vigencia_fim):' · sem prazo');}
+function uiPickValNomes(slugs){
+  return slugs.map(function(sl){
+    const u=((AVREDE&&AVREDE.unidades)||[]).find(function(x){return x.slug===sl;});return u?u.nome:sl;
+  }).join(', ');
+}
+function avisoErro(e){
+  const t=String((e&&(e.codigo||e.message))||e||'');
+  if(t.indexOf('sessao_invalida')>-1)return 'Sua sessão expirou. Saia e entre de novo.';
+  if(t.indexOf('sem_permissao')>-1)return 'Só admin compartilha avisos entre unidades.';
+  if(t.indexOf('unidade_nao_permitida')>-1)return 'Você não é admin em uma das unidades escolhidas.';
+  if(t.indexOf('nao_encontrado')>-1)return 'Este aviso não existe mais. Recarregue o mural.';
+  if(t.indexOf('vigencia_invalida')>-1)return 'A data final é anterior à inicial.';
+  if(t.indexOf('titulo_vazio')>-1)return 'Coloque um título.';
+  return 'Erro ao salvar: '+t;
+}
+async function avisoRedeCarregar(a){
+  const meu=mEdit;
+  let r;
+  try{
+    r=await api('/rpc/crm_avisos_rede',{method:'POST',body:JSON.stringify({p_token:sessTok(),p_id:a?a.id:null})});
+  }catch(e){
+    if(mEdit===meu&&$('av_rede'))$('av_rede').innerHTML='<div class="pkhint">'+esc(avisoErro(e))+'</div>';
+    return;
+  }
+  const box=$('av_rede');
+  if(mEdit!==meu||!box)return;
+  const un=a?a.unidade:UNIDADE;
+  AVREDE={unidades:(r&&r.unidades)||[],versoes:(r&&r.versoes)||[],sem:(r&&r.versoes_sem_acesso)||0,un:un};
+  const outras=AVREDE.unidades.filter(function(u){return u.slug!==un;});
+  if(!outras.length){box.style.display='none';box.innerHTML='';return;}
+  const base=a?(AVREDE.versoes.find(function(v){return v.id===a.id;})||a):null;
+  const versoes=AVREDE.versoes.filter(function(v){return v.unidade!==un;});
+  let h='<label>Outras unidades da rede</label>';
+  if(versoes.length){
+    h+='<div class="avver">'+versoes.map(function(v){
+      const igual=base&&avisoIgual(v,base);
+      return '<div class="avvl" data-avun="'+esc(v.unidade)+'"><b>'+esc(v.unidade_nome||v.unidade)+'</b>'+
+        (igual?'<span class="tag">Igual a esta</span>':'<span class="tag red">Ajustada</span>')+
+        (v.ativo?'':'<span class="tag gray">Inativo</span>')+
+        '<span class="avvm">'+esc(v.titulo)+' · '+avisoVig(v)+'</span>'+
+        '<div class="spacer"></div>'+
+        '<button type="button" class="btn" data-avaj="'+v.id+'">Ajustar</button>'+
+        '<button type="button" class="btn danger" data-avrm="'+v.id+'">Remover</button></div>';
+    }).join('')+'</div>';
+  }else{
+    h+='<div class="pkhint">Só nesta unidade por enquanto.</div>';
+  }
+  if(AVREDE.sem)h+='<div class="pkhint">Existe versão em '+AVREDE.sem+' unidade(s) onde você não é admin.</div>';
+  const sel=versoes.filter(function(v){return base&&avisoIgual(v,base);}).map(function(v){return v.unidade_nome||v.unidade;});
+  h+='<label style="margin-top:10px">Aplicar este conteúdo também em</label>'+
+    uiPickHTML('av_un',{itens:outras.map(function(u){return u.nome;}),sel:sel,
+      ph:'Digite a unidade e tecle Enter',vazio:'Só nesta unidade.',
+      dica:'Unidade sem este aviso recebe uma cópia. Unidade com versão ajustada fica de fora até você incluir; incluir substitui o ajuste dela.'});
+  box.innerHTML=h;
+  uiPickBind('av_un');
+  box.querySelectorAll('[data-avaj]').forEach(function(b){
+    b.onclick=function(){
+      const v=AVREDE.versoes.find(function(x){return x.id===b.dataset.avaj;});
+      if(v)avisoAbrir(v.id,v);
+    };
+  });
+  box.querySelectorAll('[data-avrm]').forEach(function(b){
+    b.onclick=function(){
+      const v=AVREDE.versoes.find(function(x){return x.id===b.dataset.avrm;});
+      if(v)avisoRemoverVersao(v);
+    };
+  });
+}
+async function avisoRemoverVersao(v){
+  if(!v||!avisoRedePode())return;
+  const nome=v.unidade_nome||v.unidade;
+  if(!confirm('Remover este aviso de '+nome+'? As outras unidades continuam com a versão delas.'))return;
+  try{
+    await api('/rpc/crm_avisos_remover_versao',{method:'POST',body:JSON.stringify({p_token:sessTok(),p_id:v.id})});
+  }catch(e){toast(avisoErro(e));return;}
+  uiModalClose();
+  toast('Aviso removido de '+nome+'.');
+  openMural();
 }
 
 /* ================= Parcerias (crm_parceiros) =================
