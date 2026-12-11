@@ -498,6 +498,7 @@ envia) e depois `waLeadDaConversa`: liga ao lead do mesmo `wa_chave` na unidade 
 `nome_auto` quando não digitaram nome). O atalho do botão WhatsApp do lead usa o mesmo modal. Não registra
 interação no funil (não enfileira no CNA Box). Teste: `qa/nova-conversa.test.mjs`.
 
+| `crm-duet-mcp` | **false** | Claude Duet (conector MCP personalizado). Autentica pelo token na URL (`/functions/v1/crm-duet-mcp/<token>`), conferido por hash em `crm_duet_conexoes`; falha fechado (401). Ver "Claude Duet" |
 | `box-prospect-sync` | **false** | front (`bxRodar`, gestão) e agendamento; checagem própria: token de sessão com nível total em `leads`, ou header `x-box-cron` = segredo `crm_box_cron` do Vault. Falha fechada (401). Simula por padrão; só envia com `enviar:true` |
 
 `wa-webhook` **não pode ser renomeada**: a URL está registrada na Meta Cloud
@@ -749,3 +750,33 @@ Dois mecanismos, conforme o destino do texto. Patch: `qa/patch-formatacao-texto.
 - SQL: `sql/20261209180851_crm_avisos_mural_rede.sql`. Patch:
   `qa/patch-mural-rede.py`. Teste: `qa/mural-rede.test.mjs` (7 casos).
 - `crm_avisos` continua com `anon_all` (dívida nº 1); nada novo nasceu aberto.
+
+## Claude Duet (11/12/2026)
+
+Conector MCP que dá ao Claude Duet do Pedro leitura do CRM e escrita **só em modo sugestão**.
+
+- **Conexão**: botão **Duet** no cabeçalho (`#duetBtn`, aparece para admin da unidade ou para quem tem
+  sugestão pendente). "Conectar Duet" chama `crm_duet_conexao_criar`, que devolve o token **uma vez**; o banco
+  guarda só o sha256 (`crm_duet_conexoes`). Gerar de novo revoga o anterior; "Desconectar" revoga
+  (`crm_duet_conexao_revogar`). Um link ativo por pessoa. O link vale para todas as unidades em que a pessoa
+  tem vínculo ativo.
+- **Edge Function `crm-duet-mcp`** (`verify_jwt` false): MCP Streamable HTTP com respostas JSON, sem sessão.
+  Ferramentas de leitura (`crm_unidades`, `crm_pendencias`, `crm_buscar_leads`, `crm_lead`, `crm_funil`,
+  `crm_demandas`, `crm_agenda`, `crm_sugestoes`) chamam `crm_duet_ler`; as de escrita (`crm_sugerir_contato`,
+  `crm_sugerir_reagendamento`, `crm_sugerir_etapa`, `crm_sugerir_demanda`) chamam `crm_duet_sugerir`.
+  Essas duas RPCs, `crm_duet_auth` e `crm_duet_ctx` são **só service_role**.
+- **Escopo**: toda chamada (menos `crm_unidades`) exige `unidade`; `crm_duet_ctx` confere vínculo ativo e
+  nível do módulo (`leads`, `tarefas`, `calendario`; escrita exige editar). `crm_funil` sem `rel_unidade`
+  mostra só a própria carteira (regra 9). Demandas: as do usuário; `escopo=todas` só admin. Telefone sai
+  mascarado (`crm_duet_mascara`). Toda chamada fica em `crm_duet_chamadas` (ok/erro).
+- **Sugestões** (`crm_duet_sugestoes`, RLS sem policy): nascem `pendente`, com `resumo` montado no servidor;
+  repetida idêntica não duplica. Texto do Duet entra escapado (`crm_duet_txt`): o CRM exibe nota como HTML.
+  Aprovação no modal Duet → `crm_duet_sugestao_decidir`, que aplica no servidor com as regras do front:
+  contato registrado define a agenda do lead (sem próximo contato, limpa, igual `afterContato`), contato
+  efetivo que não é nota leva novo/contatado a `respondeu` (`avancaEtapa`) e entra no CNA Box pelo trigger;
+  etapa grava `crm_leads_etapas` e `data_fechamento`/`motivo_perda` como `moveTo`. Etapas permitidas ao
+  Duet: `contato_feito`, `respondeu`, `negociacao` (exige nome do aluno e nível), `perdido` (motivo
+  tipificado), `aguardando_271`. **Experimental e fechado só pelo CRM** (agendamento de teste e pós-venda).
+  Demanda nasce com `origem = 'duet'` e responsáveis com nome exato da equipe da unidade.
+- SQL: `sql/20261211182401_duet_integracao_tabelas.sql`, `sql/20261211182548_duet_integracao_funcoes.sql`.
+  Patch: `qa/patch-duet.py`. Teste: `qa/duet.test.mjs` (5 casos).
