@@ -74,6 +74,19 @@ test('tela monta podio, duelo e cada um contra si', async () => {
   await browser.close();
 });
 
+test('podio tem um degrau por consultor da escola (ate 3)', async () => {
+  const { browser, page } = await abrir();
+  /* d2 lista taquara (3 consultores), queimados (2) e jardim-america (1) */
+  const n = await page.$$eval('.rcpodiocard .rcpod', ps => ps.map(p => p.querySelectorAll('.rcdeg').length));
+  assert.deepEqual(n.slice(0, 2), [3, 2]);
+  /* com 2, o 1o lugar fica a direita e nao sobra coluna escondida */
+  const q = await page.$$eval('.rcpodiocard .rcpod', ps => [...ps[1].querySelectorAll('.rcdeg')].map(d => (d.classList.contains('top') ? 'top' : '') + (d.classList.contains('vazio') ? 'vazio' : '')));
+  assert.deepEqual(q, ['', 'top']);
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/race-podio-2.png' });
+  assert.deepEqual(page._erros || [], []);
+  await browser.close();
+});
+
 test('celular 380px sem erro', async () => {
   const { browser, page } = await abrir(380);
   if (SHOTS) await page.screenshot({ path: SHOTS + '/race-380.png', fullPage: true });

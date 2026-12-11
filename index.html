@@ -17434,7 +17434,9 @@ function rcPodio(x,n){
     }
     var p='<div class="rcpod"><div class="rcpodh"><b style="color:'+cor+'">'+esc(rcNome(sl))+'</b>'+tag+'</div>';
     if(!L.length)return p+'<div class="rcpodvazio">Ninguém pontuou ainda. A primeira matrícula validada abre o pódio.</div></div>';
-    var ord=[1,0,2],alt=[58,92,40];
+    /* degraus = consultores da escola (ate 3): com 2 nao sobra coluna vazia (Pedro, 11/12/2026) */
+    var nCons=Math.min(3,Math.max(1,rcRank(sl).length));
+    var ord=[[0],[1,0],[1,0,2]][nCons-1],alt=[[92],[58,92],[58,92,40]][nCons-1];
     p+='<div class="rcdegraus">'+ord.map(function(ix,j){
       var c=L[ix];if(!c)return '<div class="rcdeg vazio"></div>';
       var top=ix===0;

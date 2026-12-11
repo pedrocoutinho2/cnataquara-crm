@@ -660,6 +660,8 @@ duelo entre escolas (`duelo_escolas`, placar + acumulado diário em SVG) e "cada
   e total, nunca lead. Consultor = vínculo ativo com `consultor` ou papel `comercial`, casado por nome
   com `crm_leads.responsavel`. Matrícula de responsável fora dessa lista conta só no total da escola.
 - **Desempate:** quem chegou primeiro ao número (`chegou_em` = data da última matrícula do total).
+- **Pódio**: um degrau por consultor da escola, até 3 (`nCons` em `rcPodio`). Com 2 consultores são 2 degraus
+  ocupando a largura toda; entrou o terceiro, volta a ter 3 sozinho. Vale para todas as unidades (Pedro, 11/12/2026).
 - Desafios em `crm_race_desafios` (rede, `unidades text[]`, RLS sem policy), cadastrados pelo modal
   "Desafios do mês" (`race_desafio_salvar`, `race_desafio_excluir`, módulo `metas` editar).
 - Cores de série por unidade vêm da ordem em que as unidades aparecem nos desafios (`RCCOR`), nunca de `if`.
