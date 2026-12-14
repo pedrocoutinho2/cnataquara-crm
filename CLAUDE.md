@@ -512,6 +512,15 @@ unidade, ativo). O delegado vê e responde as conversas do titular e assina como
   do push, a ponte sai por mudança de banco no Project CNA Sistemas (não daqui).
 Patch: `qa/patch-delegacao.py`. Teste: `qa/delegacao.test.mjs` (12 casos, com e sem a ponte).
 
+**Ações da mensagem (14/12/2026):** barra `.wamtool` (`waToolHTML`) na LATERAL do balão, como no WhatsApp
+(entrada: à direita; saída: à esquerda), em `position:absolute`: hover não mexe no layout. Botões: Reagir
+(`waReacAbrir`, 6 reações rápidas em `#wareacpop`, sem modal), Responder (`waCitar`), **Encaminhar**
+(`waEncaminhar`, até 5 conversas que a pessoa pode responder; texto vai sem a assinatura antiga, o `wa-send` põe a
+de quem encaminha; mídia é baixada pelo `wa-media` e reenviada como `acao:'midia'`/`'figurinha'`, só para conta
+Evolution) e Mais (`waMsgAcoes`: Editar leva ao compositor, Apagar para todos). Sem `wa-send` novo: encaminhar não
+marca "Encaminhada" no WhatsApp. Toque (`hover:none`): tocar no balão mostra a barra embaixo (`waToqueMsg`).
+Patch: `qa/patch-acoes-mensagem.py`. Teste: `qa/acoes-mensagem.test.mjs`.
+
 **Nova conversa (25/11/2026):** botão "+ Nova conversa" no topo da lista (`waNovaConversa`, quem tem
 nível ≥ editar em Conversas). Número + mensagem (+ nome opcional). Conversa nova sai **sempre pelo número principal** da unidade
 (`crm_wa_contas.principal`, uma por unidade, `20261125185257_wa_conta_principal` + `20261125185300_wa_painel_principal`; `wa-send` v5 ignora `conta_id`); os

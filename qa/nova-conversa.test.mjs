@@ -224,7 +224,8 @@ test('responder: cita a mensagem e manda responder_a', async () => {
   const { browser, page } = await abrir();
   try {
     await abrirConversa(page);
-    await page.click('[data-mresp="m1"]', { force: true });
+    await page.hover('.wam[data-m="m1"]');
+    await page.click('[data-mresp="m1"]');
     assert.match(await page.textContent('.wacit'), /Respondendo a Maria/);
     await page.fill('#watxt', 'Te mando agora');
     await page.press('#watxt', 'Enter');
@@ -240,7 +241,8 @@ test('responder: Esc cancela a citação', async () => {
   const { browser, page } = await abrir();
   try {
     await abrirConversa(page);
-    await page.click('[data-mresp="m1"]', { force: true });
+    await page.hover('.wam[data-m="m1"]');
+    await page.click('[data-mresp="m1"]');
     await page.press('#watxt', 'Escape');
     assert.equal(await page.locator('.wacit').count(), 0);
   } finally { await browser.close(); }
@@ -250,8 +252,14 @@ test('editar: leva o texto sem assinatura ao compositor e manda acao editar', as
   const { browser, page } = await abrir();
   try {
     await abrirConversa(page);
-    assert.equal(await page.locator('[data-med="m1"]').count(), 0, 'não edita mensagem do contato');
-    await page.click('[data-med="m2"]', { force: true });
+    /* 14/12/2026: editar saiu da barra e foi para o menu Mais (⌄) da lateral do balão */
+    await page.hover('.wam[data-m="m1"]');
+    await page.click('[data-mact="m1"]');
+    assert.equal(await page.locator('#waedir').count(), 0, 'não edita mensagem do contato');
+    await page.click('#wamx');
+    await page.hover('.wam[data-m="m2"]');
+    await page.click('[data-mact="m2"]');
+    await page.click('#waedir');
     assert.equal(await page.inputValue('#watxt'), 'Oi Maria');
     assert.match(await page.textContent('.wacit'), /Editando mensagem/);
     await page.fill('#watxt', 'Oi Maria, tudo bem?');
