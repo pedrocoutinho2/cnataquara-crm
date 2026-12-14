@@ -264,6 +264,44 @@ for (const [w, tema] of [[380, 'light'], [380, 'dark'], [1440, 'light'], [1440, 
   });
 }
 
+/* ---------- comentários: "Comentou em:" e etiqueta "sem nota" (14/12/2026) ---------- */
+const SEM_NOTA = JSON.parse(JSON.stringify(PAINEL));
+SEM_NOTA.comentarios.push({ texto: 'Parei no meio, mas gosto da escola.', nps: null, publico: 'responsavel', anonimo: false, em: '2026-12-18T12:00:00+00:00' });
+SEM_NOTA.professores[0].comentarios.push({ texto: 'Professora paciente.', nps: null });
+for (const [w, tema] of [[380, 'light'], [380, 'dark'], [1440, 'light'], [1440, 'dark']]) {
+  test(`comentários com e sem nota em ${w}px, tema ${tema}`, async () => {
+    const { browser, page } = await painel({ w, tema, painel: SEM_NOTA });
+    const card = page.locator('.rcard', { hasText: 'Comentários e observações' });
+    const t = await card.textContent();
+    assert.match(t, /Comentou em: Comentário final · Responsável/);
+    assert.match(t, /Comentou em: A escola e o material · Responsável · Ana/);
+    /* com nota: chip de sempre; sem nota: etiqueta cinza com title */
+    const chips = await card.locator('.pscom .psnt').evaluateAll(els => els.map(e => [e.className, e.textContent, e.title]));
+    assert.ok(chips.some(c => c[0] === 'psnt mid' && c[1] === '8'));
+    assert.deepEqual(chips.filter(c => c[0].includes('sem')), [['psnt sem', 'sem nota', 'Não terminou a pesquisa']]);
+    const sem = await card.locator('.psnt.sem').evaluate(e => { const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      const g = getComputedStyle(document.documentElement); const tmp = document.createElement('i'); document.body.appendChild(tmp);
+      tmp.style.color = 'var(--gray)'; const gray = getComputedStyle(tmp).color; tmp.style.color = 'var(--grayLine)'; const line = getComputedStyle(tmp).color; tmp.remove();
+      return { cor: cs.color, borda: cs.borderTopColor, gray, line, w: r.width, h: r.height, sw: e.scrollWidth }; });
+    assert.equal(sem.cor, sem.gray);
+    assert.equal(sem.borda, sem.line);
+    assert.ok(sem.sw <= Math.ceil(sem.w) + 1, 'texto da etiqueta estoura');
+    const cabe = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2);
+    assert.ok(cabe, 'painel estoura a largura');
+    if (SHOTS) await card.screenshot({ path: `${SHOTS}/pesquisa-comentarios-${w}-${tema}.png` });
+    /* notas baixas seguem com psChip, sem etiqueta nova */
+    assert.equal(await page.locator('.rcard', { hasText: 'Notas baixas para retorno' }).locator('.psnt.sem').count(), 0);
+    /* detalhe do professor: lista .pscoms também ganha a etiqueta */
+    await page.click('tr[data-psprof="0"]');
+    await page.waitForSelector('#gov.open');
+    const m = await page.$$eval('#gov .pscom .psnt', els => els.map(e => [e.className, e.textContent]));
+    assert.deepEqual(m, [['psnt good', '10'], ['psnt sem', 'sem nota']]);
+    assert.doesNotMatch(await page.textContent('#board'), /[—–]/);
+    assert.deepEqual(page._erros || [], []);
+    await browser.close();
+  });
+}
+
 /* ---------- aba Respostas (14/12/2026) ---------- */
 const ESCALA = [{ v: 5, rotulo: 'Excelente' }, { v: 4, rotulo: 'Muito bom' }, { v: 3, rotulo: 'Bom' }, { v: 2, rotulo: 'Regular' }, { v: 1, rotulo: 'Ruim' }];
 const POR_ALUNO = [
@@ -315,6 +353,8 @@ test('respostas: lista com data, quem, público, alunos, NPS, status e retorno',
   assert.deepEqual(linhas[1][1], ['16/12', 'Anônimo', 'Aluno', '1 aluno', '9', 'Concluída', '']);
   assert.equal(linhas[0][1][1], 'Anônimo');
   assert.equal(linhas[0][1][5], 'Parou em Identificação (antes de conferir o aluno)');
+  assert.equal(linhas[0][1][4], '', 'aba Respostas não ganha a etiqueta sem nota');
+  assert.equal(await page.$('#psrLista .psnt.sem'), null);
   const call = await page.evaluate(() => QA.api.find(x => x[0] === '/rpc/pesq_crm_respostas'));
   assert.equal(call[1].p_token, 'tok-qa');
   assert.equal(call[1].p_unidade, undefined);

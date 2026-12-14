@@ -2313,6 +2313,8 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 .psnt.bad{background:var(--pastelRed);color:var(--redDark)}
 .psnt.mid{background:var(--surface);color:var(--gray);border:1px solid var(--line)}
 .psnt.good{background:var(--pastelBlue);color:var(--blue)}
+/* comentário de quem parou antes da nota: etiqueta cinza, só nas listas de comentários */
+.psnt.sem{height:auto;min-height:30px;border:1px solid var(--grayLine);color:var(--gray);font-family:inherit;font-weight:600;font-size:9px;line-height:1.15;text-align:center;text-transform:lowercase}
 .psbx{display:flex;flex-direction:column}
 .psbxi{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
 .psbxi:last-child{border-bottom:0}
@@ -17694,6 +17696,11 @@ function psChip(n){
   var c=+n<=6?'bad':(+n<=8?'mid':'good');
   return '<span class="psnt '+c+'" title="Nota de recomendação, de 0 a 10">'+esc(n)+'</span>';
 }
+/* Listas de comentários: sem NPS (parou antes da nota) vira etiqueta "sem nota". Tabela de respostas e notas baixas seguem com psChip. */
+function psChipCom(n){
+  if(n==null||n==='')return '<span class="psnt sem" title="Não terminou a pesquisa">sem nota</span>';
+  return psChip(n);
+}
 /* Descartar e afins: o primeiro toque arma, o segundo executa. Nunca confirm() do navegador. */
 function psDoisToques(btn,rot,fn){
   if(!btn.classList.contains('confirm')){
@@ -17910,7 +17917,7 @@ function psProfModal(i){
     '</table></div>':'<div class="rempty">Nenhuma turma com 3 ou mais avaliações.</div>';
   if(dt.length<(p.turmas||0))b+='<p class="psnota">Turma com menos de 3 avaliações fica fora do detalhe.</p>';
   b+='<h4 class="psh4">Comentários ('+cm.length+')</h4>';
-  b+=cm.length?'<div class="pscoms">'+cm.map(function(c){return '<div class="pscom">'+psChip(c.nps)+'<div class="pscomt">'+esc(c.texto)+'</div></div>';}).join('')+'</div>'
+  b+=cm.length?'<div class="pscoms">'+cm.map(function(c){return '<div class="pscom">'+psChipCom(c.nps)+'<div class="pscomt">'+esc(c.texto)+'</div></div>';}).join('')+'</div>'
     :'<div class="rempty">Ninguém escreveu comentário nas respostas deste professor.</div>';
   uiModal(p.professor,(p.n||0)+' avaliações · '+(p.turmas||0)+' turma'+((p.turmas||0)===1?'':'s')+(p.formato==='conecta'?' · CNA Conecta':''),
     b,'<button type="button" class="btn" id="psPfOk">Fechar</button>');
@@ -17951,8 +17958,8 @@ function psComentHTML(d){
   var h='<div class="rcard wide"><h3>Comentários e observações'+(L.length?'<small>'+L.length+', mais recentes primeiro</small>':'')+'</h3>';
   if(!L.length)return h+'<div class="rempty">Ninguém escreveu comentário ou observação ainda.</div></div>';
   return h+'<div class="pscoms">'+L.map(function(c){
-    var meta=[c.parte,PSPUB[c.publico]||'',c.turma||'',c.professor||'',c.anonimo?'anônimo':(c.nome||''),psDia(c.em)].filter(Boolean).join(' · ');
-    return '<div class="pscom">'+psChip(c.nps)+'<div class="pscomt">'+esc(c.texto)+'<span class="pscomm">'+esc(meta)+'</span></div></div>';
+    var meta=[c.parte?'Comentou em: '+c.parte:'',PSPUB[c.publico]||'',c.turma||'',c.professor||'',c.anonimo?'anônimo':(c.nome||''),psDia(c.em)].filter(Boolean).join(' · ');
+    return '<div class="pscom">'+psChipCom(c.nps)+'<div class="pscomt">'+esc(c.texto)+'<span class="pscomm">'+esc(meta)+'</span></div></div>';
   }).join('')+'</div><p class="psnota">Observações das telas não seguem os filtros de público, curso e professor.</p></div>';
 }
 
