@@ -69,6 +69,7 @@ async function abrir({ w = 1440, tema = 'light', painel = PAINEL, user, perms } 
       if (path === '/rpc/pesq_crm_telefones') return JSON.parse(JSON.stringify(T)).filter(x => !b.p_pendentes || !x.atualizado_em);
       if (path === '/rpc/pesq_crm_telefone_feito') return null;
       if (path === '/rpc/pesq_crm_indicacoes') return { indicados: [], indicantes: [] };
+      if (path === '/rpc/pesq_crm_respostas') return JSON.parse(JSON.stringify(window.QA_RESP || { vazio: true, respostas: [] }));
       return [];
     };
     document.getElementById('login').classList.add('off');
@@ -282,6 +283,151 @@ for (const [w, tema] of [[380, 'light'], [380, 'dark'], [1440, 'light'], [1440, 
     await page.waitForSelector('.pshead');
     assert.ok(await cabe(), 'telefones estoura a largura');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/telefones-${w}-${tema}.png`, fullPage: true });
+    assert.deepEqual(page._erros || [], []);
+    await browser.close();
+  });
+}
+
+/* ---------- aba Respostas (14/12/2026) ---------- */
+const ESCALA = [{ v: 5, rotulo: 'Excelente' }, { v: 4, rotulo: 'Muito bom' }, { v: 3, rotulo: 'Bom' }, { v: 2, rotulo: 'Regular' }, { v: 1, rotulo: 'Ruim' }];
+const POR_ALUNO = [
+  { id: 'aulas', tipo: 'escala', parte: 1, texto_outro: 'Como você avalia as aulas do {nome} neste semestre?', texto_proprio: 'Como você avalia suas aulas neste semestre?' },
+  { id: 'professor', tipo: 'escala', parte: 1, texto: 'Como você avalia o desempenho do professor?' },
+  { id: 'fala_idioma', tipo: 'sim_nao', parte: 1, texto: 'O professor fala {idioma} durante toda a aula?' },
+  { id: 'evolucao', tipo: 'escala', parte: 2, texto_outro: 'Como você vê a evolução do {nome} desde que começou?', texto_proprio: 'Como você vê sua evolução desde que começou?' },
+  { id: 'usa_fora', tipo: 'sim_nao_texto', parte: 2, texto_outro: 'O {nome} usa o idioma fora da escola?', texto_proprio: 'Você usa o idioma fora da escola?' }];
+const POR_PESSOA = [
+  { id: 'estrutura', tipo: 'escala', parte: 3, texto: 'Como você avalia a estrutura e a limpeza da escola?' },
+  { id: 'recepcao', tipo: 'escala', parte: 3, texto: 'E o atendimento da recepção e da secretaria?' },
+  { id: 'portal', tipo: 'escala', parte: 4, texto: 'Como você avalia o portal do aluno?' },
+  { id: 'prof_online', tipo: 'escala_nunca', parte: 4, texto: 'Como você avalia o professor online para tirar dúvida?' },
+  { id: 'nps', tipo: 'nps', parte: 5, texto: 'De 0 a 10, o quanto você indicaria o CNA?' },
+  { id: 'comentario', tipo: 'texto_opcional', parte: 5, texto: 'Quer deixar algum comentário, elogio ou sugestão?' },
+  { id: 'cursos_interesse', tipo: 'multipla', parte: 6, texto: 'Quais desses cursos você teria interesse?', opcoes: ['robotica', 'coreano', 'soft_skills', 'nenhum'] },
+  { id: 'cursos_idade', tipo: 'numero', parte: 6, texto: 'Qual a idade do seu filho?' }];
+const Q = { escala: ESCALA, por_aluno: POR_ALUNO, por_pessoa: POR_PESSOA };
+const RESP = {
+  rodada: { id: 'r1', nome: '2026.2' }, questionarios: { responsavel: Q, aluno: Q },
+  respostas: [
+    { id: 'n1', status: 'concluida', publico: 'responsavel', anonimo: false, nome: 'Maria Teste', nps: 3, pede_retorno: true, ultima_tela: 'cursos',
+      iniciada_em: '2026-12-15T14:00:00+00:00', concluida_em: '2026-12-15T15:00:00+00:00', demanda_status: 'pendente', demanda_id: null,
+      pessoa: { estrutura: 4, recepcao: 2, portal: 5, prof_online: 'nunca', comentario: '<img src=x onerror="window.XSS2=1">Meu filho não está acompanhando.',
+        obs_escola: 'Ar fraco na sala 3.', cursos_interesse: ['robotica', 'coreano'] },
+      alunos: [{ aluno: 'João', turma: 'KIDS3-0101', professor: 'Professora A', nivel: 'KIDS', estagio: 'KIDS 3', formato: 'presencial', idioma: 'inglês',
+        respostas: { aulas: 2, professor: 4, fala_idioma: true, evolucao: 3, usa_fora: true, usa_fora_texto: 'Jogos', obs_p1: 'Turma barulhenta.' } }] },
+    { id: 'a1', status: 'concluida', publico: 'aluno', anonimo: true, nome: null, nps: 9, pede_retorno: false, ultima_tela: 'cursos',
+      iniciada_em: '2026-12-16T09:00:00+00:00', concluida_em: '2026-12-16T09:30:00+00:00', demanda_status: null, demanda_id: null,
+      pessoa: { estrutura: 5, comentario: 'Gosto muito.' },
+      alunos: [{ aluno: null, turma: null, professor: null, nivel: 'TEEN', estagio: 'TEEN UP 2', formato: 'presencial', idioma: 'inglês',
+        respostas: { aulas: 5, professor: 5, fala_idioma: false } }] },
+    { id: 'p1', status: 'parcial', publico: null, anonimo: false, nome: null, nps: null, pede_retorno: null, ultima_tela: 'main',
+      iniciada_em: '2026-12-17T10:00:00+00:00', concluida_em: null, demanda_status: null, demanda_id: null, pessoa: {}, alunos: [] }]
+};
+async function respostas(o) {
+  const r = await painel(o);
+  await r.page.evaluate(R => { window.QA_RESP = R; }, RESP);
+  await r.page.click('[data-psaba="respostas"]');
+  await r.page.waitForSelector('#psrLista');
+  return r;
+}
+
+test('respostas: lista com data, quem, público, alunos, NPS, status e retorno', async () => {
+  const { browser, page } = await respostas();
+  const linhas = await page.$$eval('#psrLista tr[data-psr]', trs => trs.map(tr => [tr.dataset.psr, Array.from(tr.cells).map(c => c.textContent)]));
+  assert.deepEqual(linhas.map(l => l[0]), ['p1', 'a1', 'n1'], 'mais recentes primeiro');
+  assert.deepEqual(linhas[2][1], ['15/12', 'Maria Teste', 'Responsável', 'João', '3', 'Concluída', 'Pediu retorno']);
+  assert.deepEqual(linhas[1][1], ['16/12', 'Anônimo', 'Aluno', '1 aluno', '9', 'Concluída', '']);
+  assert.equal(linhas[0][1][1], 'Anônimo');
+  assert.equal(linhas[0][1][5], 'Parou em Identificação (antes de conferir o aluno)');
+  const call = await page.evaluate(() => QA.api.find(x => x[0] === '/rpc/pesq_crm_respostas'));
+  assert.equal(call[1].p_token, 'tok-qa');
+  assert.equal(call[1].p_unidade, undefined);
+  assert.doesNotMatch(await page.textContent('#board'), /[—–]/);
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/pesquisa-respostas.png', fullPage: true });
+  assert.deepEqual(page._erros || [], []);
+  await browser.close();
+});
+
+test('respostas: filtros de status, público, NPS e nome', async () => {
+  const { browser, page } = await respostas();
+  const ids = () => page.$$eval('#psrLista tr[data-psr]', trs => trs.map(tr => tr.dataset.psr));
+  await page.selectOption('#psrSt', 'parcial'); assert.deepEqual(await ids(), ['p1']);
+  await page.selectOption('#psrSt', 'concluida'); assert.deepEqual(await ids(), ['a1', 'n1']);
+  await page.selectOption('#psrPub', 'aluno'); assert.deepEqual(await ids(), ['a1']);
+  await page.selectOption('#psrPub', ''); await page.selectOption('#psrNps', 'baixa'); assert.deepEqual(await ids(), ['n1']);
+  await page.selectOption('#psrNps', ''); await page.selectOption('#psrSt', '');
+  await page.fill('#psrQ', 'maria'); assert.deepEqual(await ids(), ['n1']);
+  await page.fill('#psrQ', 'zzz'); assert.match(await page.textContent('#psrLista'), /Nenhuma resposta com esses filtros/);
+  /* só uma chamada ao servidor: filtro é local */
+  assert.equal(await page.evaluate(() => QA.api.filter(x => x[0] === '/rpc/pesq_crm_respostas').length), 1);
+  await browser.close();
+});
+
+test('respostas: modal identificado mostra tudo na ordem, com rótulo e observações', async () => {
+  const { browser, page } = await respostas();
+  await page.click('tr[data-psr="n1"]');
+  await page.waitForSelector('#gov.open');
+  assert.equal(await page.textContent('#gmtitle'), 'Maria Teste');
+  assert.match(await page.textContent('#gmsub'), /Responsável · Concluída · 15\/12 · NPS 3 · pediu retorno/);
+  const q = await page.$$eval('#gmbody .psrq', rs => rs.map(r => r.innerText.replace(/\s*\n\s*/g, ' = ')));
+  assert.deepEqual(q.slice(0, 7), [
+    'Como você avalia as aulas do João neste semestre? = 2 · Regular',
+    'Como você avalia o desempenho do professor? = 4 · Muito bom',
+    'O professor fala inglês durante toda a aula? = Sim',
+    'Observação sobre a aula e o professor = Turma barulhenta.',
+    'Como você vê a evolução do João desde que começou? = 3 · Bom',
+    'O João usa o idioma fora da escola? = Sim',
+    'Onde usa = Jogos']);
+  const t = await page.textContent('#gmbody');
+  assert.match(t, /João · KIDS3-0101 · Professora A/);
+  assert.match(t, /E o atendimento da recepção e da secretaria\?2 · Regular/);
+  assert.match(t, /Observação sobre a escola e o material/);
+  assert.match(t, /Como você avalia o portal do aluno\?5 · Excelente/);
+  assert.match(t, /tirar dúvida\?Nunca usei/);
+  assert.match(t, /indicaria o CNA\?3 de 10/);
+  assert.match(t, /Programação e robótica, Coreano/);
+  assert.doesNotMatch(t, /idade do seu filho/, 'pergunta condicional sem resposta fica fora');
+  assert.equal(await page.$('#gmbody img'), null);
+  assert.equal(await page.evaluate(() => window.XSS2), undefined);
+  assert.doesNotMatch(t, /[—–]/);
+  /* nota baixa: Criar demanda reaproveita o modal do painel */
+  await page.click('#psrDem');
+  await page.waitForSelector('#psdTit');
+  assert.equal(await page.inputValue('#psdTit'), 'Retorno da pesquisa: Maria Teste');
+  assert.equal(await page.inputValue('#psdPrio'), 'alta');
+  await page.click('#psdOk');
+  await page.waitForTimeout(200);
+  const call = await page.evaluate(() => QA.api.find(x => x[0] === '/rpc/pesq_crm_demanda_criar'));
+  assert.equal(call[1].p_resposta, 'n1');
+  assert.ok(await page.$('#psrLista'), 'continua na aba Respostas');
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/pesquisa-resposta-modal.png' });
+  assert.deepEqual(page._erros || [], []);
+  await browser.close();
+});
+
+test('respostas: modal anônimo não mostra nem tenta deduzir identificação', async () => {
+  const { browser, page } = await respostas();
+  await page.click('tr[data-psr="a1"]');
+  await page.waitForSelector('#gov.open');
+  assert.equal(await page.textContent('#gmtitle'), 'Anônimo');
+  const t = await page.textContent('#gov');
+  assert.match(t, /Aluno 1/);
+  assert.doesNotMatch(t, /TEEN UP 2|KIDS3|Professora/, 'nem estágio, turma ou professor');
+  assert.match(t, /as aulas do aluno neste semestre|Como você avalia suas aulas/);
+  assert.equal(await page.$('#psrDem'), null, 'anônimo não vira demanda');
+  assert.deepEqual(page._erros || [], []);
+  await browser.close();
+});
+
+for (const [w, tema] of [[380, 'light'], [380, 'dark']]) {
+  test(`respostas em ${w}px, tema ${tema}`, async () => {
+    const { browser, page } = await respostas({ w, tema });
+    const cabe = () => page.evaluate(() => { const b = document.querySelector('.pswrap'); return b.scrollWidth <= b.clientWidth + 2 && document.documentElement.scrollWidth <= window.innerWidth + 2; });
+    assert.ok(await cabe(), 'lista estoura a largura');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/pesquisa-respostas-${w}-${tema}.png`, fullPage: true });
+    await page.click('tr[data-psr="n1"]');
+    await page.waitForSelector('#gov.open');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/pesquisa-resposta-modal-${w}-${tema}.png` });
     assert.deepEqual(page._erros || [], []);
     await browser.close();
   });

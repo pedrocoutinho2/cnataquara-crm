@@ -16,16 +16,16 @@ after(() => Promise.all(ABERTOS.map(b => b.close().catch(() => {}))));
 
 const IND = {
   indicados: [
-    { id: 'i1', nome: 'Indicado A', whatsapp: '21911112222', indicante: 'Resp Um', criado_em: '2026-12-16T10:00:00+00:00', lead_id: 'L1', etapa: 'novo', consultor: 'Camila', matricula_validada_em: null, lead_preexistente: false, duplicada: false },
-    { id: 'i2', nome: 'Indicado <b>B</b>', whatsapp: '21933334444', indicante: 'Resp Um', criado_em: '2026-12-15T10:00:00+00:00', lead_id: 'L2', etapa: 'fechado', consultor: 'Marlon', matricula_validada_em: '2026-12-18T10:00:00+00:00', lead_preexistente: true, duplicada: false },
-    { id: 'i3', nome: 'Indicado C', whatsapp: '21955556666', indicante: 'Aluno Dois', criado_em: '2026-12-14T10:00:00+00:00', lead_id: 'L3', etapa: 'experimental', consultor: 'Camila', matricula_validada_em: null, lead_preexistente: false, duplicada: true }],
+    { id: 'i1', nome: 'Indicado A', whatsapp: '21911112222', indicante: 'Resp Um', indicante_publico: 'responsavel', criado_em: '2026-12-16T10:00:00+00:00', lead_id: 'L1', etapa: 'novo', consultor: 'Camila', matricula_validada_em: null, lead_preexistente: false, duplicada: false },
+    { id: 'i2', nome: 'Indicado <b>B</b>', whatsapp: '21933334444', indicante: 'Resp Um', indicante_publico: null, criado_em: '2026-12-15T10:00:00+00:00', lead_id: 'L2', etapa: 'fechado', consultor: 'Marlon', matricula_validada_em: '2026-12-18T10:00:00+00:00', lead_preexistente: true, duplicada: false },
+    { id: 'i3', nome: 'Indicado C', whatsapp: '21955556666', indicante: 'Aluno Dois', indicante_publico: 'aluno', criado_em: '2026-12-14T10:00:00+00:00', lead_id: 'L3', etapa: 'experimental', consultor: 'Camila', matricula_validada_em: null, lead_preexistente: false, duplicada: true }],
   indicantes: [
-    { chave: '21-1', nome: 'Resp Um', whatsapp: '21900000001', indicacoes: 5, matriculas: 5, no_ciclo: 0,
+    { chave: '21-1', nome: 'Resp Um', publico: 'responsavel', whatsapp: '21900000001', indicacoes: 5, matriculas: 5, no_ciclo: 0,
       a_aplicar: [{ id: 'd1', percentual: 10, n_no_ciclo: 4, lead: 'Indicado X', criado_em: '2026-12-10T10:00:00+00:00' }, { id: 'd2', percentual: 100, n_no_ciclo: 5, lead: 'Indicado B', criado_em: '2026-12-18T10:00:00+00:00' }],
       percentual_proxima: 100 },
-    { chave: '21-2', nome: 'Aluno Dois', whatsapp: '21900000002', indicacoes: 1, matriculas: 1, no_ciclo: 1,
+    { chave: '21-2', nome: 'Aluno Dois', publico: 'aluno', whatsapp: '21900000002', indicacoes: 1, matriculas: 1, no_ciclo: 1,
       a_aplicar: [{ id: 'd3', percentual: 10, n_no_ciclo: 1, lead: 'Indicado Y', criado_em: '2026-12-12T10:00:00+00:00' }], percentual_proxima: 10 },
-    { chave: '21-3', nome: 'Resp Três', whatsapp: '21900000003', indicacoes: 2, matriculas: 0, no_ciclo: 0, a_aplicar: [], percentual_proxima: 0 }]
+    { chave: '21-3', nome: 'Resp Três', publico: null, whatsapp: '21900000003', indicacoes: 2, matriculas: 0, no_ciclo: 0, a_aplicar: [], percentual_proxima: 0 }]
 };
 
 async function abrir({ w = 1440, tema = 'light', user, perms } = {}) {
@@ -138,8 +138,10 @@ test('CSV das indicações', async () => {
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#piCsv')]);
   const fs = await import('node:fs');
   const txt = fs.readFileSync(await dl.path(), 'utf8');
-  assert.match(txt, /Indicado;WhatsApp;Indicado por/);
-  assert.match(txt, /"Indicado C";"\(21\) 9 5555-6666";"Aluno Dois";"Experimental \/ Teste"/);
+  assert.match(txt, /Indicado;WhatsApp;Indicado por;Quem indicou é;Etapa no funil/);
+  assert.match(txt, /"Indicado C";"\(21\) 9 5555-6666";"Aluno Dois";"Aluno";"Experimental \/ Teste"/);
+  assert.match(txt, /"Indicado A";"[^"]*";"Resp Um";"Responsável";/);
+  assert.match(txt, /"Indicado <b>B<\/b>";"[^"]*";"Resp Um";"Não informado";/);
   assert.match(txt, /"sim"/);
   await browser.close();
 });
@@ -157,3 +159,17 @@ for (const [w, tema] of [[380, 'light'], [380, 'dark'], [1440, 'dark']]) {
     await browser.close();
   });
 }
+
+test('tipo de quem indicou nas duas abas (14/12/2026)', async () => {
+  const { browser, page } = await tela();
+  const tipos = await page.$$eval('tr[data-pilead]', trs => trs.map(tr => tr.querySelector('td[data-l="Indicado por"]').textContent));
+  assert.deepEqual(tipos, ['Resp UmResponsável', 'Resp UmNão informado', 'Aluno DoisAluno']);
+  await page.click('[data-pia="descontos"]');
+  const q = await page.$$eval('.pipe .pipq span', ss => ss.map(s => s.textContent));
+  assert.match(q[0], /^Responsável · 5 indicados/);
+  assert.match(q[1], /^Aluno · 1 indicado/);
+  assert.match(q[2], /^Não informado · 2 indicados/);
+  assert.doesNotMatch(await page.textContent('#board'), /[—–]/);
+  assert.deepEqual(page._erros || [], []);
+  await browser.close();
+});

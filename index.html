@@ -1352,6 +1352,8 @@ body.waFull .stats{display:none}
 .wasug.watr{background:var(--pastelBlue);color:var(--blue)}
 .wasug.watr.on{background:var(--blueSolid);color:var(--onColor)}
 .watag.acomp{background:var(--pastelBlue);color:var(--blue);border-color:transparent}
+/* delegação (14/12/2026): conversa de um titular que eu atendo */
+.watag.deleg{background:var(--pastelBlue);color:var(--blue);border-color:var(--blue);font-weight:600}
 .watag.tr{background:var(--warnBg);color:var(--warn);border-color:transparent;font-weight:600}
 .watag.sug{background:var(--pastelRed);color:var(--redDark);border-color:transparent;font-weight:600}
 .wabanner{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:12.5px;flex:none;flex-wrap:wrap}
@@ -2345,6 +2347,18 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 .pstabs button{border:0;background:none;padding:9px 12px;font-size:13px;font-weight:600;color:var(--gray);border-bottom:2px solid transparent;white-space:nowrap}
 .pstabs button.on{color:var(--red);border-bottom-color:var(--red)}
 .pstabs button b{font-size:11px;background:var(--surface);border-radius:var(--r-pill);padding:1px 7px;margin-left:3px}
+/* respostas individuais (14/12/2026) */
+.psrfil .psf input{width:100%;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--white);color:var(--ink);font-size:13px;padding:7px 9px;min-height:34px}
+.psrst{display:inline-block;font-size:11.5px;font-weight:600;border-radius:var(--r-pill);padding:2px 9px;line-height:1.35;background:var(--surface);color:var(--gray);border:1px solid var(--line)}
+.psrst.ok{background:var(--okBg);color:var(--ok);border-color:transparent}
+.psrsec{margin-top:4px}
+.psrq{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px;line-height:1.45}
+.psrq:last-child{border-bottom:0}
+.psrq .psrqe{color:var(--gray)}
+.psrq .psrqv{color:var(--ink);font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
+.psrq .psrqv.nr{color:var(--gray);font-weight:400;font-style:italic}
+.psrq.obs .psrqv{font-weight:400;font-style:italic}
+@media (max-width:640px){.psrq{grid-template-columns:1fr;gap:2px}}
 .pipe{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .pipe:last-child{border-bottom:0}
 .pipe .pipq b{display:block;font-size:13px;color:var(--ink)}
@@ -2792,6 +2806,33 @@ async function api(path,opt){
   const t=await r.text();
   return t?JSON.parse(t):null;
 }
+/* Leitura de lista paginada (14/12/2026). O PostgREST corta em 1.000 linhas por resposta e corta calado:
+   toda leitura de lista (crm_leads e filhas: crm_leads_interacoes, crm_leads_etapas, crm_tarefas...) passa
+   por aqui. Pagina com limit/offset em ordem estável (o order do path + id) até vir página incompleta.
+   Cada página passa pelo api(), que põe o filtro de unidade. limit= no path vira teto do total. */
+async function fetchTodos(path,pagina){
+  pagina=pagina||1000;
+  const q=path.indexOf('?'),base=q<0?path:path.slice(0,q);
+  let teto=Infinity,ordem='';
+  const partes=(q<0?[]:path.slice(q+1).split('&')).filter(function(p){
+    if(!p)return false;
+    if(p.indexOf('limit=')===0){teto=Number(p.slice(6))||Infinity;return false;}
+    if(p.indexOf('offset=')===0)return false;
+    if(p.indexOf('order=')===0){ordem=p.slice(6);return false;}
+    return true;
+  });
+  if(!/(^|,)id(\.|,|$)/.test(ordem))ordem=(ordem?ordem+',':'')+'id.asc';
+  partes.push('order='+ordem);
+  let out=[],off=0;
+  while(out.length<teto){
+    const n=Math.min(pagina,teto-out.length);
+    const r=(await api(base+'?'+partes.join('&')+'&limit='+n+'&offset='+off))||[];
+    out=out.concat(r);
+    if(r.length<n)break;
+    off+=r.length;
+  }
+  return out;
+}
 
 /* ================= Config ================= */
 let RESP=[];          // preenchido a partir de crm_usuarios no login
@@ -3168,7 +3209,7 @@ async function loadTab(force){
   if(DATA[tab]&&!force){render();return;}
   $('board').innerHTML='<div class="loading">Carregando dados do Supabase...</div>';
   try{
-    DATA[tab]=await api('/'+cfg.table+'?select=*&order=nome.asc');
+    DATA[tab]=await fetchTodos('/'+cfg.table+'?select=*&order=nome.asc');
     if(tab==='leads')await loadParcOpcoes();
     if(tab==='leads')await loadTarefas();
     /* A18: o painel de filtro e' montado antes do load, quando a base ainda esta
@@ -3487,7 +3528,7 @@ function calcPosVenda(inicio){
 
 async function loadTarefas(){
   try{
-    const rows=await api('/crm_tarefas?select=*&order=data_prevista.asc');
+    const rows=await fetchTodos('/crm_tarefas?select=*&order=data_prevista.asc');
     const m={};
     (rows||[]).forEach(function(t){(m[t.lead_id]=m[t.lead_id]||[]).push(t);});
     TAREFAS=m;
@@ -5749,7 +5790,7 @@ function waFiltradas(){
     if(WA.status==='abertas'&&c.status==='resolvida')return false;
     if(WA.status==='resolvidas'&&c.status!=='resolvida')return false;
     if(WA.status==='transf'&&!(c.transf_para&&WA.eu&&c.transf_para===WA.eu.usuario_id))return false;
-    if(WA.status==='acomp'&&!c.acompanho)return false;
+    if(WA.status==='acomp'&&!waSigo(c))return false;
     if(WA.status==='ment'&&!waTemMencao(c.id))return false;
     if(q){
       const nome=waNome(c).toLowerCase();
@@ -5841,7 +5882,8 @@ function renderLista(lista){
         +(c.lead?'<span class="watag lead">'+esc(waEtapaNome(c.lead.etapa))+'</span>':'<span class="watag">sem lead</span>')
         +(vt?(c.atendente_id?'<span class="watag ag" style="--ac:'+waCor(c.atendente_nome||'')+'">'+esc(c.atendente_nome||'')+'</span>':'<span class="watag sem">sem dono</span>'):'')
         +(waTemMencao(c.id)?'<span class="watag ment">@ você</span>':'')
-        +(c.acompanho?'<span class="watag acomp">acompanhando</span>':'')
+        +(c.delegada?'<span class="watag deleg" title="Você atende as conversas de '+esc(c.atendente_nome||'')+'">delegada</span>':'')
+        +(waSigo(c)?'<span class="watag acomp">acompanhando</span>':'')
         +(c.transf_para?(c.transf_para===eu?'<span class="watag tr">para você</span>':'<span class="watag tr">aguardando '+esc(c.transf_para_nome||'')+'</span>'):'')
         +(waSugPend(c)?'<span class="watag sug">&#10022; sugestão</span>':'')
         +(c.status==='resolvida'?'<span class="watag ok">resolvida</span>':'')
@@ -5860,15 +5902,19 @@ function waAssDono(sel){
   return sel&&sel.atendente_id&&sel.atendente_id!==eu?String(sel.atendente_nome||'').trim().split(/\s+/)[0]:'';
 }
 /* quem escolhe a assinatura: admin (eu, consultor, sem nome) e coordenação (eu, consultor). 07/12/2026 */
-function waAssPode(){
+function waAssPode(sel){
   if(isAdmin())return true;
+  if(sel&&sel.delegada)return true;   /* delegado: meu nome ou nome do titular (wa-send v10) */
   const u=USERS.find(function(x){return x.nome===currentUser;});
   return !!(u&&u.papel==='coordenacao');
 }
 function waAssModo(){
-  if(!waAssPode())return 'eu';
   const sel=WA.conversas.find(function(x){return x.id===WA.sel;});
-  return WA.assModo||(waAssDono(sel)?'consultor':'eu');
+  if(!waAssPode(sel))return 'eu';
+  const m=WA.assModo||(waAssDono(sel)?'consultor':'eu');
+  if(m==='nenhum'&&!isAdmin())return 'eu';
+  if(m==='consultor'&&!waAssDono(sel))return 'eu';
+  return m;
 }
 function waAssSelect(sel){
   const dono=waAssDono(sel);
@@ -5940,13 +5986,14 @@ function renderThread(sel){
     +'<div class="who"><b>'+esc(n)+(sel.lead_id&&waPodeEditar()?'<button class="wanomebtn" id="wanome" title="Corrigir o nome do lead" aria-label="Corrigir o nome">&#9998;</button>':'')+'</b>'
     +'<div class="sub">'+esc(waFmtNum(sel.numero_e164||sel.wa_id))
     +(sel.atendente_id?' · com <b class="ag">'+esc(sel.atendente_nome||'')+'</b>':' · <span class="semd">sem dono</span>')
+    +(sel.delegada?' <span class="watag deleg" title="Você atende as conversas de '+esc(sel.atendente_nome||'')+'">delegada</span>':'')
     +(segs.length?' · acompanhando: '+esc(segs.map(function(x){return x.nome;}).join(', ')):'')+'</div></div>'
     +(j.evo?'':'<span class="waj '+(j.aberta?'ok':'off')+'">'+esc(j.txt)+'</span>')
     +'<div class="waacts">'
     +(waPodeEditar()&&(vt||meu)&&WA.agentes.length&&!sel.transf_para?'<select id="watransf" class="watransf" aria-label="Transferir"><option value="">'+(sel.atendente_id?(vt?'Transferir para...':'Passar para...'):'Atribuir a...')+'</option>'
       +WA.agentes.filter(function(a){return a.usuario_id!==sel.atendente_id;}).map(function(a){return '<option value="'+esc(a.usuario_id)+'">'+esc(a.nome)+'</option>';}).join('')+'</select>':'')
     +(waPodeEditar()&&(vt||meu)&&sel.atendente_id?'<button class="walead" id="waseguir" title="Outro consultor vê e ajuda nesta conversa, sem virar dono">&#128065; Acompanhar'+(segs.length?' ('+segs.length+')':'')+'</button>':'')
-    +(sel.acompanho&&!meu&&!vt?'<button class="walead" id="wasairseg">Deixar de acompanhar</button>':'')
+    +(waSigo(sel)&&!meu&&!vt?'<button class="walead" id="wasairseg">Deixar de acompanhar</button>':'')
     +(waPodeEditar()?(sel.status==='resolvida'?'<button class="walead" id="wareabrir">Reabrir</button>':'<button class="walead ok" id="waresolver">Resolver</button>'):'')
     +(sel.lead?waEtapaSel(sel):'')
     +(sel.lead_id?'<button class="walead" id="wafichabtn">Abrir ficha</button>':'<button class="walead pri" id="wanovolead">Criar lead</button>')
@@ -6005,7 +6052,7 @@ function renderThread(sel){
   h+='<div class="wamodo">'
     +(podeResp?'<button data-modo="msg"'+(WA.modo==='msg'?' class="on"':'')+'>Responder ao contato</button>':'')
     +'<button class="nt'+(WA.modo==='nota'?' on':'')+'" data-modo="nota" title="Só a equipe vê. Use @ para chamar alguém.">&#128274; Nota interna</button>'
-    +(podeResp&&WA.modo!=='nota'&&waAssPode()?waAssSelect(sel):'')
+    +(podeResp&&WA.modo!=='nota'&&waAssPode(sel)?waAssSelect(sel):'')
     +'</div>';
   if(WA.modo==='nota'){
     h+='<div class="wacomp nota">'
@@ -6260,7 +6307,15 @@ function waSugPend(c){return !!(c&&c.lead&&c.sugestao_status==='pendente'&&c.sug
 function waPodeResp(c){
   if(!c||!waPodeEditar())return false;
   const eu=WA.eu&&WA.eu.usuario_id;
-  return waVeTudo()||c.atendente_id===eu||!c.atendente_id||!!c.acompanho;
+  return waVeTudo()||c.atendente_id===eu||!c.atendente_id||!!c.acompanho||!!c.delegada;
+}
+/* seguidor de verdade (crm_wa_seguidores). Enquanto a ponte crm_wa_delegacao_acompanho_ponte existir, conversa
+   delegada sai com acompanho=true sem eu seguir: nesse caso quem decide é a lista de seguidores. 14/12/2026 */
+function waSigo(c){
+  if(!c)return false;
+  if(!c.delegada)return !!c.acompanho;
+  const eu=WA.eu&&WA.eu.usuario_id;
+  return (c.seguidores||[]).some(function(x){return x.usuario_id===eu;});
 }
 async function waDecidirTransf(aceitar){
   const id=WA.sel;
@@ -7943,7 +7998,7 @@ async function loadAlerts(){
   for(var i=0;i<keys.length;i++){
     const k=keys[i],ac=AGCFG[k],cfg=CFG[k];
     try{
-      const rows=await api('/'+ac.table+'?select=id,nome,whatsapp,'+(ac.tel?'telefone,':'')+(ac.extra||'')+'responsavel,proximo_canal,'+ac.nf+','+ac.nf+'_hora,'+ac.sf
+      const rows=await fetchTodos('/'+ac.table+'?select=id,nome,whatsapp,'+(ac.tel?'telefone,':'')+(ac.extra||'')+'responsavel,proximo_canal,'+ac.nf+','+ac.nf+'_hora,'+ac.sf
         +'&'+ac.nf+'=lte.'+(ac.janela?addDias(hoje,ac.janela):limite)
         +'&responsavel=eq.'+encodeURIComponent(currentUser)
         +'&order='+ac.nf+'.asc');
@@ -7962,11 +8017,11 @@ async function loadAlerts(){
       +(PVTODOS&&veTodaEquipe()?'':'&responsavel=eq.'+encodeURIComponent(currentUser))
       +'&order=data_prevista.asc';
     var tr=null,emb=true;
-    try{ tr=await api('/crm_tarefas?select=*,crm_leads(nome,whatsapp,etapa)&'+qs); }
+    try{ tr=await fetchTodos('/crm_tarefas?select=*,crm_leads(nome,whatsapp,etapa)&'+qs); }
     catch(e){ emb=false; }
     if(!emb){
       /* fallback: se o embed do PostgREST nao estiver disponivel, resolve os leads a parte */
-      tr=await api('/crm_tarefas?select=*&'+qs);
+      tr=await fetchTodos('/crm_tarefas?select=*&'+qs);
       const ids=(tr||[]).map(function(t){return t.lead_id;});
       var mp={};
       if(ids.length){
@@ -8000,7 +8055,7 @@ async function loadAlerts(){
   /* lead em Experimental / Teste sem teste marcado: cobra no card (de todos) e
      na fila de quem e' responsavel. Nao bloqueia nada. */
   try{
-    const exp=await api('/crm_leads?select=id,nome,whatsapp,responsavel&etapa=eq.experimental');
+    const exp=await fetchTodos('/crm_leads?select=id,nome,whatsapp,responsavel&etapa=eq.experimental');
     const sem={};
     if(exp&&exp.length){
       const ids=exp.map(function(l){return l.id;});
@@ -8086,8 +8141,9 @@ function disparaAlerta(ag,at){
 function renderDemBadge(n){
   var b=$('nbDemandas');
   if(!b)return;
-  b.textContent=n||0;
-  b.style.display=n?'':'none';
+  n=Number(n)||0;
+  b.textContent=n>99?'99+':String(n);
+  b.classList.toggle('on',n>0);   /* .nb só aparece com .on (padrão setNavBadge). 14/12/2026 */
 }
 async function loadDemBadge(){
   if(!currentUser||!podeVer('tarefas'))return;
@@ -8644,10 +8700,10 @@ async function relLoad(force){
   REL.carregando=true;
   try{
     const r=await Promise.all([
-      api('/crm_leads?select='+RELCOLS+'&order=data_entrada.desc'),
-      api('/crm_leads_etapas?select=lead_id,etapa,data'),
-      api('/crm_leads_interacoes?select=lead_id,data,autor,tipo,efetivo,motivo_nao_efetivo&order=data.desc&limit=6000'),
-      api('/crm_interacoes?select=escola_id,empresa_id,data,autor,tipo,efetivo,motivo_nao_efetivo&order=data.desc&limit=6000')
+      fetchTodos('/crm_leads?select='+RELCOLS+'&order=data_entrada.desc'),
+      fetchTodos('/crm_leads_etapas?select=lead_id,etapa,data'),
+      fetchTodos('/crm_leads_interacoes?select=lead_id,data,autor,tipo,efetivo,motivo_nao_efetivo&order=data.desc&limit=6000'),
+      fetchTodos('/crm_interacoes?select=escola_id,empresa_id,data,autor,tipo,efetivo,motivo_nao_efetivo&order=data.desc&limit=6000')
     ]);
     REL.leads=r[0]||[];REL.etapas=r[1]||[];REL.b2c=r[2]||[];REL.b2b=r[3]||[];REL.ts=Date.now();
     ETAPAS_HIST=REL.etapas;CANDATA={b2c:REL.b2c,b2b:REL.b2b};
@@ -10184,7 +10240,7 @@ async function openDemanda(force){
     await tSemMatCarrega(!!force);
     if(!DEMF.turmas||force)DEMF.turmas=await api('/crm_turmas?select=codigo,curso,dias,horario,sala,professor,alunos,capacidade,sem_vaga,semestre&ativa=eq.true&order=curso.asc,horario.asc');
     if(!DEMF.notas||force){
-      var ns=await api('/crm_leads_interacoes?select=lead_id,nota&order=data.desc&limit=8000');
+      var ns=await fetchTodos('/crm_leads_interacoes?select=lead_id,nota&order=data.desc&limit=8000');
       var idx={};
       (ns||[]).forEach(function(n){
         if(!n.nota)return;
@@ -10739,7 +10795,7 @@ var UNI={dados:null,ts:0,erro:'',rep:[],repResp:''};
 /* repiques B2C de toda a equipe da unidade (o api() ja filtra a unidade) */
 async function uniRepLoad(){
   const hoje=hojeISO(),st=CFG.leads.stages;
-  const rows=await api('/crm_leads?select=id,nome,whatsapp,responsavel,curso,etapa,proximo_atendimento,proximo_atendimento_hora,proximo_canal,tentativas_sem_retorno'
+  const rows=await fetchTodos('/crm_leads?select=id,nome,whatsapp,responsavel,curso,etapa,proximo_atendimento,proximo_atendimento_hora,proximo_canal,tentativas_sem_retorno'
     +'&proximo_atendimento=lte.'+addDias(hoje,7)+'&order=proximo_atendimento.asc');
   const out=[];
   (rows||[]).forEach(function(r){
@@ -15669,7 +15725,7 @@ async function openAcoes(){
     var r=await Promise.all([
       api('/crm_acoes?select=*&order=data.desc'),
       api('/crm_acoes_materiais?select=*&ativo=is.true&order=ordem.asc'),
-      api('/crm_leads?select=acao_id&acao_id=not.is.null'),
+      fetchTodos('/crm_leads?select=acao_id&acao_id=not.is.null'),
       api('/crm_escolas?select=id,nome&order=nome.asc'),
       api('/crm_empresas?select=id,nome&order=nome.asc')
     ]);
@@ -17341,7 +17397,7 @@ async function mxCarregar(){
   uiModal('Matrículas de '+rcMesRot(MX.mes),UN().nome+' · leads em fechado pela data de fechamento','<div class="loading">Buscando as matrículas...</div>','');
   var ini=MX.mes,fim=rcMesSoma(MX.mes,1);
   try{
-    MX.rows=(await api('/crm_leads?select=id,nome,nome_aluno,responsavel,curso,nivel,turma,data_fechamento,data_inicio_aulas,origem,matricula_validada_em,matricula_validada_por'+
+    MX.rows=(await fetchTodos('/crm_leads?select=id,nome,nome_aluno,responsavel,curso,nivel,turma,data_fechamento,data_inicio_aulas,origem,matricula_validada_em,matricula_validada_por'+
       '&etapa=eq.fechado&data_fechamento=gte.'+ini+'&data_fechamento=lt.'+fim+'&order=data_fechamento.desc,nome.asc'))||[];
   }catch(e){MX.rows=null;}
   mxRender();
@@ -17421,8 +17477,8 @@ function mxCSV(){
    o front nunca manda). Permissão de verdade é do servidor (crm_exige); aqui só se esconde botão.
    Gestão › Pesquisa (pesquisa) · Operação › Telefones (pesquisa_tel) · Comercial › Indicações (indicacoes).
    Prefixos: ps* painel, pt* telefones, pi* indicações. Patch de origem: qa/patch-pesquisa.py. */
-var PS={f:{rodada:'',publico:'',nivel:'',professor:''},d:null,obs:[],profs:[]};
-var PSTELA={main:'Abertura',confirma:'Confirmação dos alunos',naoachou:'Número não achado',turma:'Escolha da turma',
+var PS={f:{rodada:'',publico:'',nivel:'',professor:''},d:null,obs:[],profs:[],aba:'painel',r:null,rf:{status:'',publico:'',nps:'',q:''},rl:[]};
+var PSTELA={main:'Identificação (antes de conferir o aluno)',confirma:'Confirmação dos alunos',naoachou:'Número não achado',turma:'Escolha da turma',
   escola:'Parte 3 · escola e material',portal:'Parte 4 · portal e comunicação',nps:'Parte 5 · recomendação',cursos:'Parte 6 · novos cursos'};
 var PSPERG={aulas:'Aulas',professor:'Professor',evolucao:'Evolução',fala_idioma:'Fala o idioma a aula toda',usa_fora:'Usa o idioma fora',
   estrutura:'Estrutura e limpeza',recepcao:'Recepção e secretaria',material:'Material didático',portal:'Portal do aluno',
@@ -17523,9 +17579,23 @@ async function psBadges(forca){
 async function openPesquisa(){
   $('stats').innerHTML='';
   if(!sessTok()){$('board').innerHTML=psFalha('sessao_invalida');return;}
+  if(PS.aba==='respostas'){$('board').innerHTML='<div class="loading">Buscando as respostas da pesquisa...</div>';await psrCarregar();return;}
   $('board').innerHTML='<div class="loading">Somando as respostas da pesquisa...</div>';
   await psCarregar();
 }
+/* abas Painel | Respostas (14/12/2026) */
+function psAbasHTML(){
+  return '<div class="pstabs" role="tablist">'+
+    '<button type="button" role="tab" data-psaba="painel"'+(PS.aba!=='respostas'?' class="on" aria-selected="true"':'')+'>Painel</button>'+
+    '<button type="button" role="tab" data-psaba="respostas"'+(PS.aba==='respostas'?' class="on" aria-selected="true"':'')+'>Respostas</button></div>';
+}
+function psAbasLigar(){
+  document.querySelectorAll('[data-psaba]').forEach(function(b){b.onclick=function(){
+    if(PS.aba===b.dataset.psaba)return;
+    PS.aba=b.dataset.psaba;openPesquisa();
+  };});
+}
+function psRenderAba(){if(PS.aba==='respostas')psrRender();else psRender();}
 async function psCarregar(){
   var f=PS.f,args={p_rodada:f.rodada||null,p_publico:f.publico||null,p_nivel:f.nivel||null,p_professor:f.professor||null};
   var r;
@@ -17542,11 +17612,12 @@ function psAtualizar(){var w=document.querySelector('.pswrap');if(w)w.classList.
 function psRender(){
   var d=PS.d||{};
   if(d.vazio||!d.rodada){
-    $('board').innerHTML='<div class="pswrap"><div class="psvazio"><b>Nenhuma rodada de pesquisa nesta unidade.</b><br>'+
+    $('board').innerHTML='<div class="pswrap">'+psAbasHTML()+'<div class="psvazio"><b>Nenhuma rodada de pesquisa nesta unidade.</b><br>'+
       'Quando a rodada for aberta e a primeira pessoa responder, o resultado aparece aqui.</div></div>';
+    psAbasLigar();
     return;
   }
-  $('board').innerHTML='<div class="pswrap">'+psFiltrosHTML(d)+psKpisHTML(d)+
+  $('board').innerHTML='<div class="pswrap">'+psAbasHTML()+psFiltrosHTML(d)+psKpisHTML(d)+
     '<div class="rgrid">'+psBaixasHTML(d)+psPergHTML(d)+psProfsHTML(d)+psCursosHTML(d)+psComentHTML(d)+'</div></div>';
   psLigar();
 }
@@ -17728,6 +17799,7 @@ function psComentHTML(d){
 function psLigar(){
   function ch(id,k){var el=$(id);if(el)el.onchange=function(){PS.f[k]=el.value;if(k==='rodada'){PS.f.nivel='';PS.f.professor='';}psAtualizar();};}
   ch('psRod','rodada');ch('psPub','publico');ch('psNiv','nivel');ch('psProf','professor');
+  psAbasLigar();
   $('psCsv').onclick=psCsv;
   $('psAtual').onclick=psAtualizar;
   document.querySelectorAll('[data-psdem]').forEach(function(b){b.onclick=function(){psDemanda(b.dataset.psdem);};});
@@ -17772,9 +17844,172 @@ async function psCsv(){
   psBaixar('pesquisa-'+psSlug(d.rodada.nome)+'.csv',head,rows);
 }
 
-/* ---------- modal "Nova demanda da pesquisa" ---------- */
-function psDemanda(id){
+/* ---------- aba Respostas: uma linha por pessoa, modal com a resposta inteira (14/12/2026) ----------
+   pesq_crm_respostas(p_rodada). Anônimo já vem do banco sem nome, aluno, turma e professor: a tela mostra
+   "Anônimo" e não tenta deduzir nada (nem estágio). Texto livre de pai e aluno sempre por esc(). */
+var PSRNPS=[['','Todas'],['baixa','0 a 6'],['media','7 e 8'],['alta','9 e 10'],['sem','Sem nota']];
+async function psrCarregar(){
+  var r;
+  try{r=await mtRpc('pesq_crm_respostas',{p_rodada:PS.f.rodada||null,p_status:null});}
+  catch(e){if(tab==='pesquisa'&&PS.aba==='respostas')$('board').innerHTML='<div class="pswrap">'+psAbasHTML()+'</div>'+psFalha(e);psAbasLigar();return;}
+  if(tab!=='pesquisa'||PS.aba!=='respostas')return;
+  PS.r=r||{};
+  psrRender();
+}
+function psrNome(x){return x.anonimo||!x.nome?'Anônimo':x.nome;}
+function psrQuando(x){return x.concluida_em||x.iniciada_em||'';}
+function psrStatus(x){return x.status==='concluida'?'Concluída':'Parou em '+psTela(x.ultima_tela||'?');}
+function psrFaixa(n){if(n==null||n==='')return 'sem';n=+n;return n<=6?'baixa':(n<=8?'media':'alta');}
+function psrAlunos(x){
+  var al=x.alunos||[];
+  if(!al.length)return '';
+  if(x.anonimo)return al.length+' aluno'+(al.length>1?'s':'');
+  return psUniq(al.map(function(a){return a.aluno||a.estagio||'Aluno';})).join(', ');
+}
+function psrFiltradas(){
+  var f=PS.rf,q=String(f.q||'').trim().toLowerCase();
+  return ((PS.r&&PS.r.respostas)||[]).filter(function(x){
+    if(f.status==='concluida'&&x.status!=='concluida')return false;
+    if(f.status==='parcial'&&x.status==='concluida')return false;
+    if(f.publico&&x.publico!==f.publico)return false;
+    if(f.nps&&psrFaixa(x.nps)!==f.nps)return false;
+    if(q&&psrNome(x).toLowerCase().indexOf(q)<0)return false;
+    return true;
+  }).sort(function(a,b){return (Date.parse(psrQuando(b))||0)-(Date.parse(psrQuando(a))||0);});
+}
+function psrRender(){
+  var d=PS.r||{};
+  if(d.vazio||!d.rodada){
+    $('board').innerHTML='<div class="pswrap">'+psAbasHTML()+'<div class="psvazio"><b>Nenhuma rodada de pesquisa nesta unidade.</b><br>'+
+      'Quando a rodada for aberta e a primeira pessoa responder, as respostas aparecem aqui.</div></div>';
+    psAbasLigar();
+    return;
+  }
+  var f=PS.rf;
+  function sel(id,rot,opts,v){
+    return '<label class="psf"><span>'+rot+'</span><select id="'+id+'">'+opts.map(function(o){
+      return '<option value="'+esc(o[0])+'"'+(String(v||'')===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></label>';
+  }
+  var h='<div class="pswrap">'+psAbasHTML()+'<div class="psfil psrfil">'+
+    sel('psrSt','Status',[['','Todas'],['concluida','Concluídas'],['parcial','Paradas no meio']],f.status)+
+    sel('psrPub','Público',[['','Todos'],['responsavel','Responsável'],['aluno','Aluno']],f.publico)+
+    sel('psrNps','NPS',PSRNPS,f.nps)+
+    '<label class="psf"><span>Nome</span><input id="psrQ" type="search" placeholder="Buscar por nome" value="'+esc(f.q||'')+'"></label>'+
+    '<div class="psfilr"><button type="button" class="dctl" id="psrAtual" title="Atualizar" aria-label="Atualizar">&#8635;</button></div></div>'+
+    '<p class="pssub">'+esc(d.rodada.nome||'')+' · mais recentes primeiro. Clique na linha para ver a resposta inteira.</p>'+
+    '<div class="rcard" id="psrLista">'+psrListaHTML()+'</div></div>';
+  $('board').innerHTML=h;
+  psAbasLigar();
+  function ch(id,k){var el=$(id);if(el)el.onchange=function(){PS.rf[k]=el.value;psrListaAtualiza();};}
+  ch('psrSt','status');ch('psrPub','publico');ch('psrNps','nps');
+  $('psrQ').oninput=function(){PS.rf.q=this.value;psrListaAtualiza();};
+  $('psrAtual').onclick=function(){var w=document.querySelector('.pswrap');if(w)w.classList.add('psload');psrCarregar();};
+  psrListaLigar();
+}
+function psrListaAtualiza(){var el=$('psrLista');if(!el)return;el.innerHTML=psrListaHTML();psrListaLigar();}
+function psrListaLigar(){
+  document.querySelectorAll('[data-psr]').forEach(function(tr){psLinhaClicavel(tr,function(){psrModal(tr.dataset.psr);});});
+}
+function psrListaHTML(){
+  var L=psrFiltradas();PS.rl=L;
+  var tot=((PS.r&&PS.r.respostas)||[]).length;
+  if(!tot)return '<div class="rempty">Ninguém respondeu nesta rodada ainda.</div>';
+  if(!L.length)return '<div class="rempty">Nenhuma resposta com esses filtros.</div>';
+  return '<div class="rtabw"><table class="rtab pstab"><tr class="hd"><th>Data</th><th>Quem respondeu</th><th>Público</th><th>Alunos avaliados</th>'+
+    '<th class="num">NPS</th><th>Status</th><th>Retorno</th></tr>'+
+    L.map(function(x){
+      return '<tr class="pslink" tabindex="0" data-psr="'+esc(x.id)+'" title="Abrir a resposta">'+
+        '<td data-l="Data">'+psDia(psrQuando(x))+'</td>'+
+        '<td data-l="Quem">'+esc(psrNome(x))+'</td>'+
+        '<td data-l="Público">'+esc(PSPUB[x.publico]||'')+'</td>'+
+        '<td data-l="Alunos">'+esc(psrAlunos(x))+'</td>'+
+        '<td class="num" data-l="NPS">'+psChip(x.nps)+'</td>'+
+        '<td data-l="Status"><span class="psrst'+(x.status==='concluida'?' ok':'')+'">'+esc(psrStatus(x))+'</span></td>'+
+        '<td data-l="Retorno">'+(x.pede_retorno?'Pediu retorno':'')+'</td></tr>';
+    }).join('')+'</table></div>'+
+    '<p class="psnota">'+L.length+' de '+tot+' resposta'+(tot>1?'s':'')+'. Anônimo aparece sem nome, aluno, turma e professor.</p>';
+}
+/* texto da pergunta para esta pessoa e este aluno */
+function psrEnun(p,x,a){
+  var t=p.texto||(x.publico==='aluno'?p.texto_proprio:p.texto_outro)||p.texto_outro||p.texto_proprio||p.id;
+  var nome=a&&a.aluno&&!x.anonimo?a.aluno:'aluno';
+  return String(t).replace(/\{nome\}/g,nome).replace(/\{idioma\}/g,a&&a.idioma?a.idioma:'o idioma');
+}
+function psrValor(p,v,esc5,x){
+  if(p.tipo==='nps')v=x.nps;
+  if(v==null||v===''||(Array.isArray(v)&&!v.length))return null;
+  if(p.tipo==='escala'||p.tipo==='escala_nunca'){
+    if(v==='nunca')return 'Nunca usei';
+    return v+(esc5[v]?' · '+esc5[v]:'');
+  }
+  if(p.tipo==='sim_nao'||p.tipo==='sim_nao_texto')return v===true?'Sim':(v===false?'Não':String(v));
+  if(p.tipo==='nps')return v+' de 10';
+  var rot=p.id==='cursos_interesse'?PSCURSO.reduce(function(o,c){o[c[0]]=c[1];return o;},{}):(p.id==='cursos_turno'?PSTURNO:(p.id==='cursos_para_quem'?PSPARA:null));
+  if(Array.isArray(v))return v.map(function(k){return rot&&rot[k]?rot[k]:k;}).join(', ');
+  if(rot&&rot[v])return rot[v];
+  return String(v);
+}
+function psrLinha(enun,val,cls){
+  return '<div class="psrq'+(cls?' '+cls:'')+'"><span class="psrqe">'+esc(enun)+'</span>'+
+    (val==null?'<span class="psrqv nr">Sem resposta</span>':'<span class="psrqv">'+esc(val)+'</span>')+'</div>';
+}
+var PSROBS={1:['obs_p1','Observação sobre a aula e o professor'],2:['obs_p2','Observação sobre o aprendizado'],
+  3:['obs_escola','Observação sobre a escola e o material'],4:['obs_portal','Observação sobre o portal e a comunicação'],
+  6:['obs_cursos','Observação sobre novos cursos']};
+/* perguntas na ordem do questionário; a observação da parte entra quando a parte acaba */
+function psrBloco(perg,resp,x,a,esc5){
+  var h='',parte=null;
+  function fecha(){var o=PSROBS[parte];if(o&&resp[o[0]]!=null&&String(resp[o[0]]).trim())h+=psrLinha(o[1],String(resp[o[0]]).trim(),'obs');}
+  (perg||[]).forEach(function(p){
+    if(parte!==null&&p.parte!==parte)fecha();
+    parte=p.parte;
+    var v=psrValor(p,resp[p.id],esc5,x);
+    if(v==null&&p.parte===6&&p.id!=='cursos_interesse')return;   /* perguntas que só aparecem conforme o interesse */
+    h+=psrLinha(psrEnun(p,x,a),v);
+    if(p.tipo==='sim_nao_texto'&&resp[p.id]===true&&resp[p.id+'_texto'])h+=psrLinha('Onde usa',String(resp[p.id+'_texto']),'obs');
+  });
+  if(parte!==null)fecha();
+  return h;
+}
+function psrModal(id){
+  var x=((PS.r&&PS.r.respostas)||[]).find(function(r){return r.id===id;});
+  if(!x)return;
+  var qs=(PS.r.questionarios||{}),Q=qs[x.publico]||qs.responsavel||qs.aluno||{};
+  var esc5={};(Q.escala||[]).forEach(function(e){esc5[e.v]=e.rotulo;});
+  var b='';
+  (x.alunos||[]).forEach(function(a,i){
+    var tit=x.anonimo?'Aluno '+(i+1):[a.aluno||('Aluno '+(i+1)),a.turma,a.professor].filter(Boolean).join(' · ');
+    b+='<h4 class="psh4">'+esc(tit)+'</h4><div class="psrsec">'+psrBloco(Q.por_aluno,a.respostas||{},x,a,esc5)+'</div>';
+  });
+  if(!(x.alunos||[]).length)b+='<p class="psnota" style="margin-top:0">Parou antes de avaliar algum aluno.</p>';
+  b+='<h4 class="psh4">Escola, portal e recomendação</h4><div class="psrsec">'+psrBloco(Q.por_pessoa,x.pessoa||{},x,null,esc5)+'</div>';
+  var baixa=x.nps!=null&&+x.nps<=6&&!x.anonimo;
+  var foot='<button type="button" class="btn" id="psrOk">Fechar</button>';
+  if(baixa&&x.demanda_status==='pendente'&&podeEditar('pesquisa'))foot+='<button type="button" class="btn primary" id="psrDem">Criar demanda</button>';
+  else if(baixa&&x.demanda_status==='criada')b+='<p class="psnota">Esta nota já virou demanda.</p>';
+  var sub=[PSPUB[x.publico]||'',psrStatus(x),psDia(psrQuando(x)),x.nps!=null?'NPS '+x.nps:'',x.pede_retorno?'pediu retorno':''].filter(Boolean).join(' · ');
+  uiModal(psrNome(x),sub,b,foot);
+  $('psrOk').onclick=uiModalClose;
+  if($('psrDem'))$('psrDem').onclick=function(){psrDemanda(x.id,this);};
+}
+/* Criar demanda reaproveita o modal do painel: os dados da nota baixa (contato, prazo e prioridade sugeridos)
+   vêm de pesq_crm_painel. Sem filtro de público/curso/professor para a nota não sumir. */
+async function psrDemanda(id,btn){
   var b=((PS.d&&PS.d.notas_baixas)||[]).find(function(x){return x.id===id;});
+  if(!b){
+    btn.disabled=true;btn.textContent='Abrindo…';
+    try{
+      var d=await mtRpc('pesq_crm_painel',{p_rodada:(PS.r&&PS.r.rodada&&PS.r.rodada.id)||null,p_publico:null,p_nivel:null,p_professor:null});
+      b=((d&&d.notas_baixas)||[]).find(function(x){return x.id===id;});
+    }catch(e){btn.disabled=false;btn.textContent='Criar demanda';toast(psErro(e));return;}
+  }
+  if(!b){btn.disabled=false;btn.textContent='Criar demanda';toast('Essa nota já virou demanda ou foi descartada. Atualize a lista.');return;}
+  psDemanda(id,b);
+}
+
+/* ---------- modal "Nova demanda da pesquisa" ---------- */
+function psDemanda(id,b0){
+  var b=b0||((PS.d&&PS.d.notas_baixas)||[]).find(function(x){return x.id===id;});
   if(!b){toast('Essa nota já saiu da lista.');return;}
   var al=b.alunos||[];
   var sub=['Nota '+b.nps,PSPUB[b.publico]||'',psUniq(al.map(function(a){return a.turma;})).join(', '),
@@ -17827,10 +18062,11 @@ async function psDemandaCriar(b){
     await mtRpc('pesq_crm_demanda_criar',{p_resposta:b.id,p_titulo:tit,p_descricao:psDemDesc(b),
       p_prioridade:$('psdPrio').value,p_prazo:$('psdPrazo').value||null,p_responsaveis:rs});
   }catch(e){bt.disabled=false;bt.textContent='Criar demanda';toast(psErro(e));return;}
-  PS.d.notas_baixas=(PS.d.notas_baixas||[]).filter(function(x){return x.id!==b.id;});
+  if(PS.d)PS.d.notas_baixas=(PS.d.notas_baixas||[]).filter(function(x){return x.id!==b.id;});
+  ((PS.r&&PS.r.respostas)||[]).forEach(function(x){if(x.id===b.id)x.demanda_status='criada';});
   uiModalClose();
   toast('Demanda criada. Ela está em Operação › Demandas.');
-  if(tab==='pesquisa')psRender();
+  if(tab==='pesquisa')psRenderAba();
   loadDemBadge();
 }
 
@@ -17897,6 +18133,8 @@ async function openIndicacoes(){
   psBadgeInd(PI.d);
   piRender();
 }
+/* quem indicou: aluno ou responsável (14/12/2026). null = indicação antiga, sem como saber */
+function piTipo(v){return PSPUB[v]||'Não informado';}
 function piEtapa(e){
   var st=(CFG.leads&&CFG.leads.stages)||[],s=st.find(function(x){return x.id===e;});
   return s?s.n:(e||'');
@@ -17937,7 +18175,7 @@ function piIndicadosHTML(I){
       var lk=abre&&x.lead_id;
       return '<tr'+(lk?' class="pslink" tabindex="0" data-pilead="'+esc(x.lead_id)+'" title="Abrir a ficha do lead"':'')+'>'+
         '<td data-l="Indicado">'+esc(x.nome||'')+(tags?'<br>'+tags:'')+'</td>'+
-        '<td data-l="Indicado por">'+esc(x.indicante||'')+'</td>'+
+        '<td data-l="Indicado por"><span>'+esc(x.indicante||'')+'<br><span class="pstag" title="Quem indicou">'+esc(piTipo(x.indicante_publico))+'</span></span></td>'+
         '<td data-l="Etapa"><span class="psetp '+esc(et||'')+'">'+(x.lead_id?esc(x.matricula_validada_em?'Matriculado':piEtapa(x.etapa)):'Sem ficha')+'</span></td>'+
         '<td data-l="Consultor">'+esc(x.consultor||'')+'</td>'+
         '<td data-l="Desde">'+psDia(x.criado_em)+'</td></tr>';
@@ -17955,7 +18193,7 @@ function piDescontosHTML(P){
     var pass='';for(var j=1;j<=5;j++)pass+='<i'+(j<=n?' class="on"':'')+'></i>';
     var ciclo=n+' de 5 matrículas'+(mt>=5?' · '+Math.floor(mt/5)+' ciclo'+(mt>=10?'s':'')+' completo'+(mt>=10?'s':''):'');
     var desc=(p.percentual_proxima||0)>0?p.percentual_proxima+'% na próxima parcela':'Nada a aplicar';
-    return '<div class="pipe"><div class="pipq"><b>'+esc(p.nome||'Sem nome')+'</b><span>'+(p.indicacoes||0)+' indicado'+((p.indicacoes||0)===1?'':'s')+
+    return '<div class="pipe"><div class="pipq"><b>'+esc(p.nome||'Sem nome')+'</b><span>'+esc(piTipo(p.publico))+' · '+(p.indicacoes||0)+' indicado'+((p.indicacoes||0)===1?'':'s')+
         ' · '+mt+' matrícula'+(mt===1?'':'s')+'</span></div>'+
       '<div class="pipc"><div class="pipass'+(cheio?' cheio':'')+'" role="img" aria-label="'+esc(ciclo)+'">'+pass+'</div><span>'+esc(ciclo)+'</span></div>'+
       '<div class="pipd"><span class="pipdesc'+(apl.length?' on':'')+'">'+esc(desc)+'</span>'+
@@ -17980,9 +18218,9 @@ async function piAplicar(i,btn){
 function piCsv(){
   var I=(PI.d&&PI.d.indicados)||[];
   if(!I.length){toast('Nenhuma indicação para exportar.');return;}
-  var head=['Indicado','WhatsApp','Indicado por','Etapa no funil','Consultor','Desde','Matrícula validada em','Já era lead','Indicação repetida'];
+  var head=['Indicado','WhatsApp','Indicado por','Quem indicou é','Etapa no funil','Consultor','Desde','Matrícula validada em','Já era lead','Indicação repetida'];
   var rows=I.map(function(x){
-    return [x.nome,psFone(x.whatsapp),x.indicante,x.lead_id?piEtapa(x.etapa):'Sem ficha',x.consultor,psDia(x.criado_em),
+    return [x.nome,psFone(x.whatsapp),x.indicante,piTipo(x.indicante_publico),x.lead_id?piEtapa(x.etapa):'Sem ficha',x.consultor,psDia(x.criado_em),
       x.matricula_validada_em?new Date(x.matricula_validada_em).toLocaleDateString('pt-BR'):'',!!x.lead_preexistente,!!x.duplicada].map(psCsvVal).join(';');
   });
   psBaixar('indicacoes-'+hojeISO()+'.csv',head,rows);

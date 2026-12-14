@@ -36,7 +36,7 @@ async function abrir(cfg = {}) {
       if (path === '/crm_leads' && opt.method === 'POST') return [Object.assign({ id: 'Lnovo' }, body)];
       if (path.startsWith('/crm_leads?id=eq.') && opt.method === 'PATCH') return [{ id: path.split('eq.')[1], etapa: body.etapa }];
       if (path.startsWith('/crm_tn_agendamentos?select=*&lead_id')) return [];
-      if (path === '/crm_leads?select=id,nome,whatsapp,responsavel&etapa=eq.experimental') return [
+      if (path.startsWith('/crm_leads?select=id,nome,whatsapp,responsavel&etapa=eq.experimental')) return [   /* fetchTodos acrescenta order/limit/offset */
         { id: 'E1', nome: 'Sem Teste', responsavel: 'Roberta' }, { id: 'E2', nome: 'Com Teste', responsavel: 'Roberta' },
         { id: 'E3', nome: 'De Outra', responsavel: 'Patrick' }];
       if (path.startsWith('/crm_tn_agendamentos?select=lead_id&status=neq.cancelado')) return [{ lead_id: 'E2' }];

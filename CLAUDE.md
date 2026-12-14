@@ -1,7 +1,7 @@
 # CLAUDE.md · cnataquara-crm
 
 Instruções permanentes para sessões do Claude neste repo.
-Última verificação contra o `index.html` e contra `sql/`: 31/08/2026.
+Última verificação contra o `index.html` e contra `sql/`: 31/08/2026 (seções novas até 14/12/2026).
 
 ## O que é
 
@@ -401,6 +401,14 @@ consolidação multiunidade (`*_consolidacao_*`, de `20260929155916` a
 `20260930182135`). Cobrem os três sistemas que gravam neste banco, porque a
 convenção é versionar o SQL deles aqui: CRM, Escape Room e Teste de Nível.
 
+Versionadas em 14/12/2026 (commit `26f7930`, md5 de `statements` conferido 18/18): `20261124014255`,
+`20261124030840`, `20261201183359`, `20261201183430`, `20261202201643`, `20261202203435`, `20261203235922`,
+`20261203235941`, `20261204044936`, `20261204045014`, `20261204192029`, `20261214160137`, `20261214160432`,
+`20261214162351`, `20261214165510`, `20261214165831`, `20261214170250`, `20261214170617`.
+**Fora do repo de propósito:** `20261203203918_wa_conversas_ocultas` e `20261204044419_wa_contatos_internos`
+trazem telefone em texto (dado pessoal); aguardam decisão do Pedro. `sql/20261203-dml-arquivo-queimados.sql`
+é só comentário (DML de 03/12 por `execute_sql`, fora do `schema_migrations`).
+
 Para reextrair ou conferir, use `../extrair-migrations.sh`, que
 confere o md5 de cada arquivo contra o banco e aborta o lote se algum divergir.
 A connection string mora em `~/.config/cna/pguri.env`, fora do repositório, e
@@ -487,6 +495,21 @@ na prévia nem em `nao_lidas`. Quem abre a conversa (nível ≥ ver) escreve; s�
 Mencionado sem acesso vira seguidor da conversa. As menções saem do texto (`waMencoesDoTexto`). Badge da aba soma as
 menções pendentes (`crm_wa_mencoes_pendentes`); abrir a conversa marca como lidas. No compositor, aba
 "Nota interna" ou `/nota` no início da mensagem. Teste: `qa/notas-internas.test.mjs`.
+
+**Delegação de conversas (02/12/2026 no banco, 14/12/2026 no front):** `crm_wa_delegacoes` (titular, delegado,
+unidade, ativo). O delegado vê e responde as conversas do titular e assina como ele mesmo ou como o titular.
+`crm_wa_conversas_listar` devolve `delegada: true` nessas conversas; `wa-send` v10+ confere no servidor
+(`crm_wa_atende_por`) e aceita `assinatura:'consultor'` do delegado. O front:
+- `waPodeResp` aceita `c.delegada`; o seletor de assinatura (`waAssPode(sel)`) aparece em conversa delegada com
+  "Com meu nome" e "Nome do consultor (titular)", padrão o titular. "Sem nome" só `isAdmin()`; modo `nenhum`
+  guardado em quem não é admin vira `eu` (`waAssModo`).
+- Selo **delegada** na lista e no cabeçalho, no lugar de "acompanhando". `waSigo(c)` diz se a pessoa segue de
+  verdade (`crm_wa_seguidores`): sem `delegada`, é `acompanho`; com `delegada`, é a lista `seguidores`. Filtro
+  "Acompanhando" e "Deixar de acompanhar" usam `waSigo`.
+- **Ponte temporária** `20261202203435_crm_wa_delegacao_acompanho_ponte`: o banco ainda manda conversa delegada
+  também com `acompanho: true` (o front antigo só respondia assim). O front funciona com e sem a ponte. Depois
+  do push, a ponte sai por mudança de banco no Project CNA Sistemas (não daqui).
+Patch: `qa/patch-delegacao.py`. Teste: `qa/delegacao.test.mjs` (12 casos, com e sem a ponte).
 
 **Nova conversa (25/11/2026):** botão "+ Nova conversa" no topo da lista (`waNovaConversa`, quem tem
 nível ≥ editar em Conversas). Número + mensagem (+ nome opcional). Conversa nova sai **sempre pelo número principal** da unidade
@@ -675,8 +698,14 @@ duelo entre escolas (`duelo_escolas`, placar + acumulado diário em SVG) e "cada
   `fechado` pela `data_fechamento` do mês escolhido, filtro por consultor e por validação, totais, CSV e
   botão "Validar" por linha (`matricula_validar`, módulo `metas` editar). Busca no servidor com
   `etapa=eq.fechado` e intervalo de `data_fechamento`, sem depender de `DATA.leads`.
-- ⚠️ `loadTab` traz `crm_leads?select=*` sem paginação. O PostgREST corta em 1.000 linhas por padrão e
-  a Taquara já tem ~940 leads: quando passar, o kanban perde leads em silêncio. Paginar antes disso.
+- **Leitura de lista sempre por `fetchTodos`** (14/12/2026). O PostgREST corta em 1.000 linhas por resposta,
+  calado, e um `limit=6000` no path não passa disso. `fetchTodos(path, pagina=1000)` pagina com
+  `limit`/`offset` em ordem estável (o `order` do path + `id`) até vir página incompleta; cada página passa pelo
+  `api()` (filtro de unidade); `limit=` no path vira teto do total. Usado em `loadTab`, `loadTarefas`, fila de
+  repiques (`AGCFG` e tarefas), leads em experimental, `relLoad` (leads, etapas, interações B2C e B2B),
+  notas da demanda de turma, `uniRepLoad`, ações comerciais e Matrículas do mês. Leitura por id ou `wa_chave`
+  continua no `api()`. Provisório até a Fase B da carteira (RPCs com token no lugar de `.from('crm_leads')`).
+  Patch: `qa/patch-fetch-todos.py`. Teste: `qa/paginacao-leads.test.mjs` (2.350 leads, 3 páginas).
 - Papel **`social_media`** (`20261202200520_papel_social_media`): entra nos checks de `crm_usuarios` e
   `crm_papel_permissoes`, nasce com as mesmas permissões do comercial e está em `PAPEIS`. Não entra no
   CNA Race nem no rodízio do WhatsApp (que olham papel `comercial` ou `consultor`). Erickson (Taquara)
@@ -820,7 +849,19 @@ Os módulos vêm de `crm_modulos` (a tela de Equipe já lista sozinha). Menu por
   `leads`. "Já era lead" e "indicação repetida" não geram desconto. O desconto nasce no banco
   (`z_pesq_indicacao_desconto_tg`, quando a matrícula do indicado é validada): 10%, a 5ª vale 100%.
 - **Badges** `#nbIndicacoes` (descontos a aplicar) e `#nbTelefones` (pendentes): `psBadges()`, chamado em
-  `loadAlerts`, no máximo a cada 5 minutos.
+  `loadAlerts`, no máximo a cada 5 minutos. Contador `#nbDemandas` (`renderDemBadge`) segue o mesmo padrão:
+  `.nb` só aparece com a classe `on` (corrigido em 14/12/2026, `qa/contador-demandas.test.mjs`).
+- **Respostas individuais (14/12/2026):** Gestão › Pesquisa tem abas Painel | Respostas (`PS.aba`,
+  `psAbasHTML`). `pesq_crm_respostas(p_rodada)` (módulo `pesquisa` ver) → lista `.rtab` (`psr*`, filtros locais
+  de status, público, faixa de NPS e nome; mais recentes primeiro) e modal com a resposta inteira, na ordem de
+  `questionarios[publico]` (`por_aluno` por aluno, `por_pessoa` uma vez), resposta com `escala[].rotulo` e
+  observação da parte (`obs_p1`, `obs_p2`, `obs_escola`, `obs_portal`, `obs_cursos`). Anônimo: "Anônimo", sem
+  estágio, turma ou professor. Nota baixa identificada com `demanda_status = 'pendente'` ganha "Criar demanda",
+  que reaproveita `psDemanda` com a nota de `pesq_crm_painel` (contato, prazo e prioridade sugeridos).
+  Rótulo de `main` no painel: "Identificação (antes de conferir o aluno)". Patch: `qa/patch-pesquisa-respostas.py`.
+- **Tipo de quem indicou (14/12/2026):** `indicados[].indicante_publico` e `indicantes[].publico` (`aluno`,
+  `responsavel` ou `null` = "Não informado", `piTipo`) nas duas abas de Indicações e no CSV ("Quem indicou é").
+  Lead criado por indicação já nasce com "(aluno)" ou "(responsável)" nas observações (`pesq_srv_indicar`).
 
 Edge Functions da pesquisa (`verify_jwt` off, autenticação própria, CORS só `pesquisa.cnataquara.com.br`):
 `pesq-identificar`, `pesq-resposta-salvar`, `pesq-indicacao-criar`, `pesq-base-importar` (ticket de uso único
