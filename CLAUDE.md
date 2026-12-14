@@ -405,8 +405,9 @@ Versionadas em 14/12/2026 (commit `26f7930`, md5 de `statements` conferido 18/18
 `20261124030840`, `20261201183359`, `20261201183430`, `20261202201643`, `20261202203435`, `20261203235922`,
 `20261203235941`, `20261204044936`, `20261204045014`, `20261204192029`, `20261214160137`, `20261214160432`,
 `20261214162351`, `20261214165510`, `20261214165831`, `20261214170250`, `20261214170617`.
-**Fora do repo de propósito:** `20261203203918_wa_conversas_ocultas` e `20261204044419_wa_contatos_internos`
-trazem telefone em texto (dado pessoal); aguardam decisão do Pedro. `sql/20261203-dml-arquivo-queimados.sql`
+**Versionadas sem os telefones** (decisão do Pedro, 14/12/2026): `20261203203918_wa_conversas_ocultas` e
+`20261204044419_wa_contatos_internos`. Os números saíram e o INSERT de dado inicial ficou comentado; o cabeçalho
+traz o md5 original. Esses dois arquivos **não** reproduzem o md5 do banco, de propósito: o dado só existe no banco. `sql/20261203-dml-arquivo-queimados.sql`
 é só comentário (DML de 03/12 por `execute_sql`, fora do `schema_migrations`).
 
 Para reextrair ou conferir, use `../extrair-migrations.sh`, que
