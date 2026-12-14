@@ -2331,6 +2331,9 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 .psrt i{display:block;height:100%;border-radius:var(--r-pill);background:var(--blueSolid)}
 .psrt i.red{background:var(--redSolid)}
 .psrt i.gray{background:var(--graySolid)}
+.psaux{font-size:11.5px;color:var(--gray);margin:-2px 0 4px;line-height:1.4}
+.psparam .psrow{grid-template-columns:minmax(150px,210px) 1fr 34px}
+.psparam .psrl{white-space:normal;line-height:1.3}
 .psline{font-size:12.5px;color:var(--ink);margin-top:10px;line-height:1.6}
 .psline b{font-variant-numeric:tabular-nums}
 .pstab tr.pslink{cursor:pointer}
@@ -2396,6 +2399,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
   .psbxi{grid-template-columns:30px 1fr}
   .psbxa{grid-column:1/-1;justify-content:flex-start}
   .psrow{grid-template-columns:minmax(90px,120px) 1fr 30px}
+  .psparam .psrow{grid-template-columns:minmax(110px,150px) 1fr 30px}
   .pipe{grid-template-columns:1fr;gap:8px}
 }
 </style>
@@ -17641,7 +17645,7 @@ function mxCSV(){
    Gestão › Pesquisa (pesquisa) · Comercial › Indicações (indicacoes).
    Prefixos: ps* painel, psr* respostas, pi* indicações. Patch de origem: qa/patch-pesquisa.py.
    Operação › Telefones saiu em 14/12/2026: o número novo vai dentro da demanda da secretaria. */
-var PS={f:{rodada:'',publico:'',nivel:'',professor:''},d:null,obs:[],profs:[],aba:'painel',r:null,rf:{status:'',publico:'',nps:'',q:''},rl:[]};
+var PS={f:{rodada:'',publico:'',nivel:'',professor:''},d:null,obs:[],ident:null,profs:[],aba:'painel',r:null,rf:{status:'',publico:'',nps:'',q:''},rl:[]};
 var PSTELA={main:'Identificação (antes de conferir o aluno)',confirma:'Confirmação dos alunos',naoachou:'Número não achado',turma:'Escolha da turma',
   escola:'Parte 3 · escola e material',portal:'Parte 4 · portal e comunicação',nps:'Parte 5 · recomendação',cursos:'Parte 6 · novos cursos'};
 var PSPERG={aulas:'Aulas',professor:'Professor',evolucao:'Evolução',fala_idioma:'Fala o idioma a aula toda',usa_fora:'Usa o idioma fora',
@@ -17659,6 +17663,25 @@ function psTela(id){
   var m=/^aula-(\d+)-([12])$/.exec(id||'');
   if(m)return 'Aluno '+m[1]+' · '+(m[2]==='1'?'aula e professor':'aprendizado');
   return id==='?'||!id?'Tela não registrada':String(id);
+}
+/* Última parte respondida antes de sair (abandono guarda a última tela terminada). [rótulo, ordem na pesquisa] */
+var PSPAROU={main:['Só digitou o WhatsApp',0],naoachou:['Número não encontrado',1],confirma:['Confirmação do aluno',2],
+  turma:['Escolheu a turma',3],escola:['A escola e o material',5],portal:['Portal e comunicação',6],nps:['Nota de recomendação',7],cursos:['Novos cursos',8]};
+function psParouDepois(id){
+  if(PSPAROU[id])return {rot:PSPAROU[id][0],ord:PSPAROU[id][1]};
+  var m=/^aula-(\d+)-([12])$/.exec(id||'');
+  if(m){var n=+m[1];return {rot:(m[2]==='1'?'Aula e professor':'Aprendizado')+(n>1?' · aluno '+n:''),ord:4+(n*10+(+m[2]))/10000};}
+  return {rot:'Tela não registrada',ord:9};
+}
+/* abandono agrupado por rótulo, na ordem da pesquisa */
+function psParadas(ab){
+  var g={},L=[];
+  (ab||[]).forEach(function(x){
+    var p=psParouDepois(x.tela);
+    if(!g[p.rot]){g[p.rot]={rot:p.rot,ord:p.ord,n:0};L.push(g[p.rot]);}
+    g[p.rot].n+=x.n||0;
+  });
+  return L.sort(function(a,b){return a.ord-b.ord;});
 }
 function psErro(e){
   var m=String(e&&e.message||e);
@@ -17768,10 +17791,11 @@ async function psCarregar(){
   var r;
   try{
     r=await Promise.all([mtRpc('pesq_crm_painel',args),
-      mtRpc('pesq_crm_observacoes',{p_rodada:f.rodada||null}).catch(function(){return [];})]);
+      mtRpc('pesq_crm_observacoes',{p_rodada:f.rodada||null}).catch(function(){return [];}),
+      mtRpc('pesq_crm_identificacao',{p_rodada:f.rodada||null}).catch(function(){return null;})]);
   }catch(e){if(tab==='pesquisa')$('board').innerHTML=psFalha(e);return;}
   if(tab!=='pesquisa')return;
-  PS.d=r[0]||{};PS.obs=r[1]||[];
+  PS.d=r[0]||{};PS.obs=r[1]||[];PS.ident=r[2]||null;
   psRender();
 }
 function psAtualizar(){var w=document.querySelector('.pswrap');if(w)w.classList.add('psload');psCarregar();}
@@ -17785,7 +17809,7 @@ function psRender(){
     return;
   }
   $('board').innerHTML='<div class="pswrap">'+psAbasHTML()+psFiltrosHTML(d)+psKpisHTML(d)+
-    '<div class="rgrid">'+psBaixasHTML(d)+psPergHTML(d)+psProfsHTML(d)+psCursosHTML(d)+psComentHTML(d)+'</div></div>';
+    '<div class="rgrid">'+psBaixasHTML(d)+psPergHTML(d)+psProfsHTML(d)+psCursosHTML(d)+psParamHTML(d)+psComentHTML(d)+'</div></div>';
   psLigar();
 }
 
@@ -17823,9 +17847,10 @@ function psKpisHTML(d){
   var tb=r.turmas_base||0,tc=r.turmas_com_resposta||0,falta=Math.max(0,tb-tc);
   h+='<div class="rkpi"><b>'+tc+' de '+tb+'</b><span>Turmas com resposta</span><span class="kctx">'+
     (tb?(falta?falta+' turma'+(falta>1?'s':'')+' presencia'+(falta>1?'is':'l')+' ainda sem nenhuma resposta':'Todas as turmas presenciais responderam.'):'Sem turmas presenciais na base.')+'</span></div>';
-  var ab=(d.abandono||[])[0];
-  h+='<div class="rkpi"><b class="pskt">'+(ab?esc(psTela(ab.tela)):'Ninguém')+'</b><span>Onde mais desistem</span><span class="kctx">'+
-    (ab?ab.n+' das '+(r.parciais||0)+' parciais pararam nela':'Nenhuma resposta parada no meio.')+'</span></div>';
+  var ab=null;
+  psParadas(d.abandono).forEach(function(x){if(x.n&&(!ab||x.n>ab.n))ab=x;});
+  h+='<div class="rkpi"><b class="pskt">'+(ab?esc(ab.rot):'Ninguém')+'</b><span>Onde mais desistem</span><span class="kctx">'+
+    (ab?ab.n+' das '+(r.parciais||0)+' incompleta'+((r.parciais||0)===1?'':'s')+' pararam depois desta parte':'Nenhuma resposta parada no meio.')+'</span></div>';
   return h+'</div>';
 }
 
@@ -17949,6 +17974,33 @@ function psCursosHTML(d){
   if(pq)h+='<h4 class="psh4">Para quem</h4><p class="psline">'+pq+'</p>';
   if(tn)h+='<h4 class="psh4">Turno preferido</h4><p class="psline">'+tn+'</p>';
   return h+'</div>';
+}
+
+function psParamHTML(d){
+  function barra(rot,v,tot,cor){
+    return '<div class="psrow"><span class="psrl" title="'+esc(rot)+'">'+esc(rot)+'</span><span class="psrt"><i'+(cor?' class="'+cor+'"':'')+
+      ' style="width:'+(v&&tot?Math.max(2,v/tot*100).toFixed(1):0)+'%"></i></span><b>'+v+'</b></div>';
+  }
+  var h='<div class="rcard psparam"><h3>Onde as pessoas param</h3>';
+  var id=PS.ident,med=id&&+id.medidas||0;
+  h+='<h4 class="psh4">Identificação</h4>';
+  if(!med)h+='<div class="rempty">A medição começou em 14/12. Os números aparecem com as próximas respostas.</div>';
+  else{
+    var ds=id.desde?new Date(id.desde):null,ok=ds&&!isNaN(ds),o={timeZone:'America/Sao_Paulo'};
+    if(ok)h+='<p class="pssub">Medido desde '+ds.toLocaleDateString('pt-BR',Object.assign({day:'2-digit',month:'2-digit'},o))+
+      ' às '+ds.toLocaleTimeString('pt-BR',Object.assign({hour:'2-digit',minute:'2-digit'},o))+'</p>';
+    var na=+id.nao_achou||0,nc=+id.nao_achou_concluiu||0;
+    h+=barra('Número encontrado no cadastro',+id.achou||0,med);
+    h+=barra('Número não encontrado',na,med,'red');
+    if(na)h+='<p class="psaux">'+nc+(nc===1?' terminou':' terminaram')+' escolhendo a turma</p>';
+    h+=barra('CPF buscado sem resultado',+id.cpf_sem_resultado||0,med,'red');
+  }
+  var L=psParadas(d.abandono),tot=0;
+  L.forEach(function(x){tot+=x.n;});
+  h+='<h4 class="psh4">Respostas incompletas: última parte respondida</h4>';
+  h+=tot?L.map(function(x){return barra(x.rot,x.n,tot,x.rot==='Tela não registrada'?'gray':'');}).join('')
+    :'<div class="rempty">Nenhuma resposta parada no meio.</div>';
+  return h+'<p class="psnota">Mostra a última parte que a pessoa respondeu antes de sair. A identificação não segue os filtros de público, curso e professor.</p></div>';
 }
 
 function psComentHTML(d){

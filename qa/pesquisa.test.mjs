@@ -46,7 +46,9 @@ const TELS = [
   { id: 't1', aluno: 'Aluno Um', responsavel: 'Resp Um', turma: 'KIDS2-0303', wa_novo: '21912345678', pedido_em: '2026-12-14T10:00:00+00:00', atualizado_em: null, atualizado_por: null },
   { id: 't2', aluno: 'Aluno Dois', responsavel: 'Resp Dois', turma: 'MASTER1', wa_novo: '2133334444', pedido_em: '2026-12-15T10:00:00+00:00', atualizado_em: null, atualizado_por: null }];
 
-async function abrir({ w = 1440, tema = 'light', painel = PAINEL, user, perms } = {}) {
+const IDENT = { medidas: 12, achou: 8, nao_achou: 3, nao_achou_concluiu: 2, cpf_sem_resultado: 1, desde: '2026-12-14T21:05:44+00:00' };
+
+async function abrir({ w = 1440, tema = 'light', painel = PAINEL, user, perms, ident = IDENT } = {}) {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   ABERTOS.push(browser);
   const ctx = await browser.newContext({ viewport: { width: w, height: 1000 } });
@@ -54,7 +56,7 @@ async function abrir({ w = 1440, tema = 'light', painel = PAINEL, user, perms } 
   const page = await ctx.newPage();
   page.on('pageerror', e => { page._erros = (page._erros || []).concat(String(e)); });
   await page.goto(FILE);
-  await page.evaluate(({ P, O, T, tema, user, perms }) => {
+  await page.evaluate(({ P, O, T, tema, user, perms, I }) => {
     document.documentElement.setAttribute('data-theme', tema);
     window.QA = { api: [] };
     window.api = async function (path, opt) {
@@ -69,6 +71,7 @@ async function abrir({ w = 1440, tema = 'light', painel = PAINEL, user, perms } 
       if (path === '/rpc/pesq_crm_telefones') return JSON.parse(JSON.stringify(T)).filter(x => !b.p_pendentes || !x.atualizado_em);
       if (path === '/rpc/pesq_crm_telefone_feito') return null;
       if (path === '/rpc/pesq_crm_indicacoes') return { indicados: [], indicantes: [] };
+      if (path === '/rpc/pesq_crm_identificacao') { if (I === 'erro') throw new Error('PGRST202'); return JSON.parse(JSON.stringify(I)); }
       if (path === '/rpc/pesq_crm_respostas') return JSON.parse(JSON.stringify(window.QA_RESP || { vazio: true, respostas: [] }));
       return [];
     };
@@ -78,7 +81,7 @@ async function abrir({ w = 1440, tema = 'light', painel = PAINEL, user, perms } 
     RESP = USERS.map(u => u.nome);
     PAPELPERM = perms || {};
     aplicarPermsNav();
-  }, { P: painel, O: OBS, T: TELS, tema, user, perms });
+  }, { P: painel, O: OBS, T: TELS, tema, user, perms, I: ident });
   return { browser, page };
 }
 async function painel(o) {
@@ -96,8 +99,8 @@ test('painel com dados monta os seis blocos na ordem', async () => {
   assert.match(t, /pessoas · 33 avaliações de turma · mais 4 parciais/);
   assert.match(t, /21 de 48/);
   assert.match(t, /27 turmas presenciais ainda sem nenhuma resposta/);
-  assert.match(t, /Parte 6 · novos cursos/);
-  assert.match(t, /3 das 4 parciais pararam nela/);
+  assert.match(t, /Novos cursos/);
+  assert.match(t, /3 das 4 incompletas pararam depois desta parte/);
   assert.match(t, /Maria Teste · Responsável · KIDS3-0101 · Professora A/);
   assert.match(t, /Sem comentário\./);
   assert.match(t, /Mais 2 notas baixas anônimas/);
@@ -109,7 +112,7 @@ test('painel com dados monta os seis blocos na ordem', async () => {
   assert.match(t, /A escola e o material · Responsável · Ana/);
   /* ordem dos blocos */
   const ordem = await page.$$eval('.rgrid > .rcard > h3', hs => hs.map(h => h.firstChild.textContent));
-  assert.deepEqual(ordem, ['Notas baixas para retorno', 'Nota por pergunta', 'Por professor', 'Interesse em novos cursos', 'Comentários e observações']);
+  assert.deepEqual(ordem, ['Notas baixas para retorno', 'Nota por pergunta', 'Por professor', 'Interesse em novos cursos', 'Onde as pessoas param', 'Comentários e observações']);
   /* texto livre do banco entra escapado */
   assert.equal(await page.$('#board img'), null);
   assert.equal(await page.evaluate(() => window.XSS), undefined);
@@ -448,3 +451,81 @@ for (const [w, tema] of [[380, 'light'], [380, 'dark'], [1440, 'light'], [1440, 
     await browser.close();
   });
 }
+
+/* Onde as pessoas param (14/12/2026) */
+async function cardParam(page) {
+  return page.$eval('.rgrid > .rcard:nth-child(5)', c => ({ h: c.querySelector('h3').textContent, t: c.textContent,
+    linhas: [...c.querySelectorAll('.psrow')].map(r => [r.querySelector('.psrl').textContent, r.querySelector('b').textContent]) }));
+}
+
+test('onde as pessoas param: identificação com números e incompletas na ordem da pesquisa', async () => {
+  const P = JSON.parse(JSON.stringify(PAINEL));
+  P.resumo.parciais = 15;
+  /* vem do banco por quantidade; a tela tem que seguir a ordem da pesquisa */
+  P.abandono = [{ tela: 'cursos', n: 4 }, { tela: 'main', n: 3 }, { tela: 'aula-2-1', n: 2 }, { tela: 'escola', n: 2 }, { tela: 'aula-1-2', n: 1 },
+    { tela: 'naoachou', n: 1 }, { tela: '?', n: 1 }, { tela: 'xyz', n: 1 }, { tela: 'aula-1-1', n: 1 }, { tela: 'nps', n: 1 },
+    { tela: 'portal', n: 1 }, { tela: 'turma', n: 1 }, { tela: 'confirma', n: 1 }];
+  const { browser, page } = await painel({ painel: P });
+  const c = await cardParam(page);
+  assert.equal(c.h, 'Onde as pessoas param');
+  assert.match(c.t, /Medido desde 14\/12 às 18:05/);
+  assert.deepEqual(c.linhas.slice(0, 3), [['Número encontrado no cadastro', '8'], ['Número não encontrado', '3'], ['CPF buscado sem resultado', '1']]);
+  assert.match(c.t, /2 terminaram escolhendo a turma/);
+  assert.deepEqual(c.linhas.slice(3), [['Só digitou o WhatsApp', '3'], ['Número não encontrado', '1'], ['Confirmação do aluno', '1'],
+    ['Escolheu a turma', '1'], ['Aula e professor', '1'], ['Aprendizado', '1'], ['Aula e professor · aluno 2', '2'],
+    ['A escola e o material', '2'], ['Portal e comunicação', '1'], ['Nota de recomendação', '1'], ['Novos cursos', '4'], ['Tela não registrada', '2']]);
+  assert.match(c.t, /Mostra a última parte que a pessoa respondeu antes de sair\. A identificação não segue os filtros de público, curso e professor\./);
+  const t = await page.textContent('#board');
+  assert.match(t, /Novos cursosOnde mais desistem4 das 15 incompletas pararam depois desta parte/);
+  assert.doesNotMatch(t, /[—–]/);
+  /* identificação pede a mesma rodada do painel */
+  const q = await page.evaluate(() => QA.api.filter(a => a[0] === '/rpc/pesq_crm_identificacao').map(a => Object.keys(a[1]).sort()));
+  assert.deepEqual(q[0], ['p_rodada', 'p_token']);
+  assert.deepEqual(page._erros || [], []);
+  await browser.close();
+});
+
+for (const [nome, ident] of [['ident null', null], ['medidas 0', { medidas: 0 }], ['rpc ausente', 'erro']]) {
+  test('onde as pessoas param: texto de espera com ' + nome, async () => {
+    const { browser, page } = await painel({ ident });
+    const c = await cardParam(page);
+    assert.match(c.t, /A medição começou em 14\/12\. Os números aparecem com as próximas respostas\./);
+    assert.doesNotMatch(c.t, /Medido desde/);
+    assert.deepEqual(c.linhas, [['Aprendizado', '1'], ['Novos cursos', '3']]);
+    assert.deepEqual(page._erros || [], []);
+    await browser.close();
+  });
+}
+
+test('onde as pessoas param: sem incompletas', async () => {
+  const P = JSON.parse(JSON.stringify(PAINEL)); P.abandono = []; P.resumo.parciais = 0;
+  const { browser, page } = await painel({ painel: P });
+  const c = await cardParam(page);
+  assert.match(c.t, /Respostas incompletas: última parte respondidaNenhuma resposta parada no meio\./);
+  assert.match(await page.textContent('#board'), /NinguémOnde mais desistemNenhuma resposta parada no meio\./);
+  await browser.close();
+});
+
+test('onde as pessoas param: card ao lado de novos cursos (1440) e empilhado (380), claro e escuro', async () => {
+  for (const tema of ['light', 'dark']) {
+    for (const w of [1440, 380]) {
+      const { browser, page } = await painel({ w, tema });
+      const [cur, par] = await page.$$eval('.rgrid > .rcard', cs => [cs[3], cs[4]].map(c => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+      if (w === 1440) {
+        assert.equal(Math.round(cur.y), Math.round(par.y), 'mesma linha');
+        assert.ok(par.x > cur.x + cur.w - 1, 'à direita');
+      } else {
+        assert.ok(par.y >= cur.y + cur.h - 1, 'empilhado');
+        const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+        assert.ok(sw <= 380, 'sem rolagem lateral: ' + sw);
+      }
+      if (SHOTS) {
+        const el = await page.$('.rgrid > .rcard:nth-child(5)');
+        await el.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${SHOTS}/pesquisa-param-${w}-${tema}.png`, fullPage: w === 380 });
+      }
+      assert.deepEqual(page._erros || [], []);
+      await browser.close();
+    }
+  }
+});
