@@ -3,6 +3,7 @@
 //   cpf    {resposta_id, sessao, cpf, atualizar_wa?, wa?} → procura pelo CPF (fallback e "adicionar aluno")
 //   turmas {resposta_id, sessao}               → turmas da rodada para quem não tem CPF
 // Devolve só primeiro nome e turma. Nunca telefone, CPF ou nome do responsável.
+// v3 (14/12/2026): grava achou_wa e cpf_falhas (pesq_srv_identificacao) para medir a evasão na identificação.
 import {
   aleatorio, chaveResposta, corpo, cpfLimpo, ErroPublico, hashCpf, hashWa, ipHash, json,
   primeiroNome, rpc, servir, sha256, tokenAssinar, waChave,
@@ -28,6 +29,12 @@ async function alunosParaFront(rodada: string, resposta: string, achados: any[])
   return out;
 }
 
+// Medição não pode derrubar a identificação.
+async function mede(id: string, achou: boolean | null, cpfFalhou: boolean) {
+  try { await rpc("pesq_srv_identificacao", { p_id: id, p_achou_wa: achou, p_cpf_falhou: cpfFalhou }); }
+  catch (e) { console.error("mede", e); }
+}
+
 servir(async (req) => {
   const b = await corpo(req);
   const ip = await ipHash(req);
@@ -48,6 +55,7 @@ servir(async (req) => {
       p_anonimo: !!b.anonimo, p_tela: "main",
     });
     const achados = await rpc<any[]>("pesq_srv_buscar", { p_rodada: rod.id, p_hashes: [await hashWa(rod.id, k)] });
+    await mede(ab.id, achados.length > 0, false);
     return json(req, {
       resposta_id: ab.id, sessao, retomada: !ab.novo, status: ab.status,
       rodada: rod.nome, alunos: await alunosParaFront(rod.id, ab.id, achados),
@@ -64,6 +72,7 @@ servir(async (req) => {
     const cpf = cpfLimpo(b.cpf);
     if (!cpf) throw new ErroPublico("cpf_invalido");
     const achados = await rpc<any[]>("pesq_srv_buscar", { p_rodada: s.rodada_id, p_hashes: [await hashCpf(s.rodada_id, cpf)] });
+    if (!achados.length) await mede(s.id, null, true);
     let telefone = false;
     if (achados.length && b.atualizar_wa) {
       const k = waChave(b.wa);
