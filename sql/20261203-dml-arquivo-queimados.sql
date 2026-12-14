@@ -1,0 +1,9 @@
+-- Registro histórico, sem SQL executável. Escopo: unidade queimados.
+--
+-- Em 03/12/2026 os 238 leads não fechados de `queimados` foram copiados para
+-- `crm_leads_arquivo` (tabela criada em 20261203235941_crm_leads_arquivo) e
+-- apagados de `crm_leads`. O DML foi rodado por `execute_sql`, fora de
+-- migração: não está em `supabase_migrations.schema_migrations` e não deve
+-- ser reaplicado em branch nem em outra base.
+--
+-- Motivo e critério: vault, 50-decisoes/2026-12-03-carteira-por-consultor.md.
