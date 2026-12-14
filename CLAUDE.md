@@ -115,7 +115,7 @@ Abas em `NAVMOD` (4422), agrupadas no menu lateral:
   CNA Race, Indicações (`indicacoes`)
 - **Atendimento**: Conversas (WhatsApp), Calculadora
 - **Operação**: Turmas, Calendário, Mural de avisos, Dúvidas frequentes,
-  Atas de reunião, Demandas, Telefones (`telefones` → módulo `pesquisa_tel`)
+  Atas de reunião, Demandas
 - **Gestão**: Relatórios, Metas, Pesquisa (`pesquisa`), Equipe
 
 Mais a tela de Início. Cada aba mapeia para um módulo de permissão; a aba
@@ -814,7 +814,7 @@ Conector MCP que dá ao Claude Duet do Pedro leitura do CRM e escrita **só em m
 - SQL: `sql/20261211182401_duet_integracao_tabelas.sql`, `sql/20261211182548_duet_integracao_funcoes.sql`.
   Patch: `qa/patch-duet.py`. Teste: `qa/duet.test.mjs` (5 casos).
 
-## Pesquisa de satisfação, Telefones e Indicações (08/12/2026)
+## Pesquisa de satisfação e Indicações (08/12/2026)
 
 Front das telas sobre o banco montado no Project CNA Sistemas. Formulário público é outro repo
 (`cnataquara-pesquisa`, `pesquisa.cnataquara.com.br`); o SQL e as Edge Functions dele estão versionados
@@ -829,7 +829,7 @@ o front nunca manda `p_unidade`, e nenhuma dessas RPCs está em `RPC_UNIDADE`. A
 | Módulo | Grupo / ordem | Padrão |
 |---|---|---|
 | `pesquisa` | Gestão, 139 | admin e coordenação total |
-| `pesquisa_tel` | Operação, 112 | admin e coordenação total; secretaria editar |
+| `pesquisa_tel` | Operação, 112 | sem uso desde 14/12/2026 (a tela Telefones saiu); fica no banco |
 | `indicacoes` | Comercial, 47 | admin e coordenação total; secretaria e comercial editar |
 
 Os módulos vêm de `crm_modulos` (a tela de Equipe já lista sozinha). Menu por `NAVMOD`/`aplicarPermsNav`.
@@ -843,13 +843,15 @@ Os módulos vêm de `crm_modulos` (a tela de Equipe já lista sozinha). Menu por
 - **Modal "Nova demanda da pesquisa"** (`psDemanda`, `uiModal` + `uiPickHTML`): título, responsáveis, prazo
   e prioridade sugeridos pelo banco, contato mascarado com `waLink`/`WAICO`. `pesq_crm_demanda_criar` grava
   em `crm_demandas` com `origem='pesquisa'` e a descrição em HTML escapado (inclui o número completo para o retorno).
-- **Operação › Telefones** (`openTelefones`, `pt*`): `pesq_crm_telefones(p_pendentes)` e
-  `pesq_crm_telefone_feito(p_id, p_feito)`. Sem coluna do número antigo: a pesquisa só guarda hash.
+- **Operação › Telefones saiu (14/12/2026, decisão do Pedro).** Cada número novo da pesquisa vira demanda
+  da secretaria com o número dentro, e concluir a demanda dá a baixa (migração `20261214172713`, no banco).
+  `pesq_crm_telefones` e `pesq_crm_telefone_feito` continuam no banco, sem chamada do front. Patch:
+  `qa/patch-remove-telefones.py`; teste prova que o item de menu, o badge e as chamadas sumiram.
 - **Comercial › Indicações** (`openIndicacoes`, `pi*`): `pesq_crm_indicacoes` e
   `pesq_crm_desconto_aplicado(p_ids)`. Indicado abre a ficha (`goToAlert('leads', lead_id)`) só para quem vê
   `leads`. "Já era lead" e "indicação repetida" não geram desconto. O desconto nasce no banco
   (`z_pesq_indicacao_desconto_tg`, quando a matrícula do indicado é validada): 10%, a 5ª vale 100%.
-- **Badges** `#nbIndicacoes` (descontos a aplicar) e `#nbTelefones` (pendentes): `psBadges()`, chamado em
+- **Badge** `#nbIndicacoes` (descontos a aplicar): `psBadges()`, chamado em
   `loadAlerts`, no máximo a cada 5 minutos. Contador `#nbDemandas` (`renderDemBadge`) segue o mesmo padrão:
   `.nb` só aparece com a classe `on` (corrigido em 14/12/2026, `qa/contador-demandas.test.mjs`).
 - **Respostas individuais (14/12/2026):** Gestão › Pesquisa tem abas Painel | Respostas (`PS.aba`,

@@ -2274,7 +2274,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 @media(max-width:700px){.anivrow{grid-template-columns:58px 1fr auto}.anivrow>:last-child{grid-column:2 / -1}}
 .anivrow .dbtn,.anivrow .dctl{flex:none;white-space:nowrap}
 
-/* ===== Pesquisa de satisfacao, Telefones e Indicacoes (08/12/2026) ===== */
+/* ===== Pesquisa de satisfacao e Indicacoes (08/12/2026) ===== */
 .pswrap{max-width:1180px;margin:0 auto;padding:4px 2px 30px;transition:opacity .15s}
 .pswrap.psload{opacity:.55;pointer-events:none}
 .psfil{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
@@ -2438,7 +2438,6 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
       <a data-t="faq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.5 9.4a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.8"/><path d="M12 17.4h.01" stroke-width="2.3"/></svg><span>Dúvidas frequentes</span></a>
       <a data-t="atas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 2.8h8.4l5.2 5.2v13.2H6.2z"/><path d="M14.2 2.8v5.6h5.4"/><path d="M9.4 12.6h5.6M9.4 16.4h4"/></svg><span>Atas de reuni&atilde;o</span></a>
       <a data-t="demandas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.4h10.4M9 12h10.4M9 18.6h10.4"/><path d="m3.6 5.2 1.4 1.4 2.2-2.4M3.6 11.8l1.4 1.4 2.2-2.4M3.6 18.4l1.4 1.4 2.2-2.4"/></svg><span>Demandas</span><b class="nb" id="nbDemandas">0</b></a>
-      <a data-t="telefones" title="Telefones para atualizar no CNA Box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.6" y="2.8" width="10.8" height="18.4" rx="2.4"/><path d="M10.6 18h2.8"/></svg><span>Telefones</span><b class="nb" id="nbTelefones">0</b></a>
       </div>
     </div>
     <div class="sgroup" id="sg_gestao">
@@ -7527,7 +7526,6 @@ function setTab(t){
   if(t==='relatorios'){RVIEW=RGO||relHome();RGO=null;openReports();return;}
   if(t==='race'){openRace();return;}
   if(t==='pesquisa'){openPesquisa();return;}
-  if(t==='telefones'){openTelefones();return;}
   if(t==='indicacoes'){openIndicacoes();return;}
   if(t==='metas'){openMetas();return;}
   if(t==='equipe'){openTeam();return;}
@@ -7557,10 +7555,10 @@ document.querySelectorAll('#snav .sgh').forEach(function(b){
 const NAVGRP={inicio:'',leads:'comercial',escolas:'comercial',empresas:'comercial',parceiros:'comercial',acoes:'comercial',
   conversas:'atendimento',calc:'atendimento',
   turmas:'operacao',calendario:'operacao',testes:'operacao',mural:'operacao',faq:'operacao',atas:'operacao',demandas:'operacao',
-  relatorios:'gestao',metas:'gestao',equipe:'gestao',pesquisa:'gestao',telefones:'operacao',indicacoes:'comercial'};
+  relatorios:'gestao',metas:'gestao',equipe:'gestao',pesquisa:'gestao',indicacoes:'comercial'};
 const NAVTIT={inicio:'Início',leads:'Clientes B2C',escolas:'Escolas',empresas:'Empresas',parceiros:'Parcerias',acoes:'Ações comerciais',conversas:'Conversas',
   calc:'Calculadora',turmas:'Turmas',calendario:'Calendário',testes:'Testes de nível',mural:'Mural de avisos',faq:'Dúvidas frequentes',
-  atas:'Atas de reunião',demandas:'Demandas',relatorios:'Relatórios',metas:'Metas',equipe:'Equipe',race:'CNA Race',pesquisa:'Pesquisa de satisfação',telefones:'Telefones para atualizar',indicacoes:'Indicações'};
+  atas:'Atas de reunião',demandas:'Demandas',relatorios:'Relatórios',metas:'Metas',equipe:'Equipe',race:'CNA Race',pesquisa:'Pesquisa de satisfação',indicacoes:'Indicações'};
 
 /* grupos abrem e fecham so por clique; trocar de tela nunca fecha nada */
 function salvaGrupos(){
@@ -8247,7 +8245,7 @@ function telaKanban(t){return !!KANBAN[t||tab];}
 
 var NAVMOD={inicio:'inicio',leads:'leads',escolas:'escolas',empresas:'empresas',parceiros:'parceiros',acoes:'acoes',conversas:'conversas',
   calc:'calc',turmas:'turmas',calendario:'calendario',testes:'testes',mural:'mural',faq:'mural',atas:'atas',demandas:'tarefas',
-  relatorios:'rel_meudia',metas:'metas',equipe:'equipe',race:'race',pesquisa:'pesquisa',telefones:'pesquisa_tel',indicacoes:'indicacoes'};
+  relatorios:'rel_meudia',metas:'metas',equipe:'equipe',race:'race',pesquisa:'pesquisa',indicacoes:'indicacoes'};
 
 async function loadPerms(){
   try{
@@ -8287,7 +8285,7 @@ function tabLiberada(t){
   return podeVer(m);
 }
 function primeiraTabPermitida(){
-  var ordem=['inicio','leads','acoes','turmas','calendario','testes','atas','demandas','mural','faq','conversas','calc','race','indicacoes','telefones','relatorios','pesquisa','escolas','empresas','parceiros','equipe'];
+  var ordem=['inicio','leads','acoes','turmas','calendario','testes','atas','demandas','mural','faq','conversas','calc','race','indicacoes','relatorios','pesquisa','escolas','empresas','parceiros','equipe'];
   for(var i=0;i<ordem.length;i++){if(tabLiberada(ordem[i]))return ordem[i];}
   return 'inicio';
 }
@@ -17475,8 +17473,9 @@ function mxCSV(){
 /* ================= Pesquisa de satisfação (08/12/2026) =================
    Telas sobre as RPCs pesq_crm_* do banco (token de sessão; a unidade vem da sessão no servidor,
    o front nunca manda). Permissão de verdade é do servidor (crm_exige); aqui só se esconde botão.
-   Gestão › Pesquisa (pesquisa) · Operação › Telefones (pesquisa_tel) · Comercial › Indicações (indicacoes).
-   Prefixos: ps* painel, pt* telefones, pi* indicações. Patch de origem: qa/patch-pesquisa.py. */
+   Gestão › Pesquisa (pesquisa) · Comercial › Indicações (indicacoes).
+   Prefixos: ps* painel, psr* respostas, pi* indicações. Patch de origem: qa/patch-pesquisa.py.
+   Operação › Telefones saiu em 14/12/2026: o número novo vai dentro da demanda da secretaria. */
 var PS={f:{rodada:'',publico:'',nivel:'',professor:''},d:null,obs:[],profs:[],aba:'painel',r:null,rf:{status:'',publico:'',nps:'',q:''},rl:[]};
 var PSTELA={main:'Identificação (antes de conferir o aluno)',confirma:'Confirmação dos alunos',naoachou:'Número não achado',turma:'Escolha da turma',
   escola:'Parte 3 · escola e material',portal:'Parte 4 · portal e comunicação',nps:'Parte 5 · recomendação',cursos:'Parte 6 · novos cursos'};
@@ -17562,17 +17561,15 @@ function psLinhaClicavel(el,fn){
   el.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}};
 }
 
-/* ---------- badges do menu: descontos a aplicar e telefones pendentes ---------- */
+/* ---------- badge do menu: descontos a aplicar ---------- */
 var PSBADGE={ts:0};
 function psNb(id,n){var b=$(id);if(!b)return;b.textContent=n||0;b.classList.toggle('on',!!n);}
 function psBadgeInd(d){var n=0;((d&&d.indicantes)||[]).forEach(function(p){n+=(p.a_aplicar||[]).length;});psNb('nbIndicacoes',n);return n;}
-function psBadgeTel(L){psNb('nbTelefones',(L||[]).filter(function(x){return !x.atualizado_em;}).length);}
 async function psBadges(forca){
   if(!currentUser||!sessTok())return;
   if(!forca&&Date.now()-PSBADGE.ts<300000)return;
   PSBADGE.ts=Date.now();
   if(podeVer('indicacoes')){try{psBadgeInd(await mtRpc('pesq_crm_indicacoes'));}catch(e){}}
-  if(podeVer('pesquisa_tel')){try{psBadgeTel(await mtRpc('pesq_crm_telefones',{p_pendentes:true}));}catch(e){}}
 }
 
 /* =============================== Gestão › Pesquisa =============================== */
@@ -18068,57 +18065,6 @@ async function psDemandaCriar(b){
   toast('Demanda criada. Ela está em Operação › Demandas.');
   if(tab==='pesquisa')psRenderAba();
   loadDemBadge();
-}
-
-/* =============================== Operação › Telefones =============================== */
-var PT={pend:true,L:[]};
-async function openTelefones(){
-  $('stats').innerHTML='';
-  if(!sessTok()){$('board').innerHTML=psFalha('sessao_invalida');return;}
-  $('board').innerHTML='<div class="loading">Buscando os números para atualizar...</div>';
-  try{PT.L=await mtRpc('pesq_crm_telefones',{p_pendentes:PT.pend})||[];}
-  catch(e){if(tab==='telefones')$('board').innerHTML=psFalha(e);return;}
-  if(tab!=='telefones')return;
-  if(PT.pend)psBadgeTel(PT.L);
-  ptRender();
-}
-function ptRender(){
-  var pode=podeEditar('pesquisa_tel'),L=PT.L,n=L.filter(function(x){return !x.atualizado_em;}).length;
-  var h='<div class="pswrap"><div class="pshead"><div><h2>Telefones para atualizar no CNA Box</h2>'+
-    '<p class="pssub">Quem não foi achado pelo WhatsApp, achou pelo CPF e pediu para trocar o número.</p></div>'+
-    '<div class="psfilr"><span class="pspill'+(n?'':' ok')+'">'+(n?n+' pendente'+(n>1?'s':''):'Nada pendente')+'</span>'+
-    '<span class="psseg" role="group" aria-label="Mostrar"><button type="button" data-ptv="1"'+(PT.pend?' class="on"':'')+'>Pendentes</button>'+
-    '<button type="button" data-ptv="0"'+(PT.pend?'':' class="on"')+'>Todos</button></span>'+
-    '<button type="button" class="dctl" id="ptAtual" title="Atualizar" aria-label="Atualizar">&#8635;</button></div></div><div class="rcard">';
-  if(!L.length)h+='<div class="rempty">'+(PT.pend?'Nenhum número esperando atualização. Quando alguém pedir troca de número na pesquisa, ele aparece aqui.'
-    :'Ninguém pediu troca de número na pesquisa ainda.')+'</div>';
-  else h+='<div class="rtabw"><table class="rtab"><tr class="hd"><th>Aluno · turma</th><th>Responsável</th><th>Número novo</th><th></th></tr>'+
-    L.map(function(x){
-      var feito=!!x.atualizado_em;
-      var acao=feito?'<span class="psmuted">Atualizado em '+psDia(x.atualizado_em)+(x.atualizado_por?' por '+esc(x.atualizado_por):'')+'</span>'+
-          (pode?' <button type="button" class="dctl" data-ptdes="'+esc(x.id)+'">Desfazer</button>':'')
-        :(pode?'<button type="button" class="dbtn" data-ptok="'+esc(x.id)+'">Atualizado no Box</button>':'<span class="psmuted">Pendente</span>');
-      return '<tr><td data-l="Aluno">'+esc(x.aluno||'')+'<span class="sub">'+esc([x.turma,x.pedido_em?'pedido em '+psDia(x.pedido_em):''].filter(Boolean).join(' · '))+'</span></td>'+
-        '<td data-l="Responsável">'+esc(x.responsavel||'')+'</td>'+
-        '<td data-l="Número novo"><span class="pscont">'+esc(psFone(x.wa_novo))+psWa(x.wa_novo)+'</span></td>'+
-        '<td data-l="Box">'+acao+'</td></tr>';
-    }).join('')+'</table></div>';
-  h+='<p class="psnota">O CNA Box não tem integração: a secretaria troca o número lá e marca aqui. A troca também vale para o WhatsApp do lead no CRM.</p></div></div>';
-  $('board').innerHTML=h;
-  document.querySelectorAll('[data-ptv]').forEach(function(b){b.onclick=function(){PT.pend=b.dataset.ptv==='1';openTelefones();};});
-  $('ptAtual').onclick=openTelefones;
-  document.querySelectorAll('[data-ptok]').forEach(function(b){b.onclick=function(){ptMarcar(b.dataset.ptok,true,b);};});
-  document.querySelectorAll('[data-ptdes]').forEach(function(b){b.onclick=function(){ptMarcar(b.dataset.ptdes,false,b);};});
-}
-async function ptMarcar(id,feito,btn){
-  if(btn.disabled)return;
-  var rot=btn.textContent;
-  btn.disabled=true;btn.textContent='Salvando…';
-  try{await mtRpc('pesq_crm_telefone_feito',{p_id:id,p_feito:feito});}
-  catch(e){btn.disabled=false;btn.textContent=rot;toast(psErro(e));return;}
-  toast(feito?'Marcado como atualizado no Box.':'Voltou para pendente.');
-  PSBADGE.ts=0;
-  openTelefones();
 }
 
 /* =============================== Comercial › Indicações =============================== */

@@ -1,4 +1,4 @@
-/* Pesquisa de satisfação no CRM (08/12/2026): painel, modal de demanda, descarte, telefones e menu.
+/* Pesquisa de satisfação no CRM (08/12/2026): painel, modal de demanda, descarte, respostas e menu (Telefones saiu em 14/12/2026).
    Uso:  CRM_HTML=/caminho/index.html [CHROME=/caminho/do/chrome] [SHOTS=/tmp] node --test qa/pesquisa.test.mjs
    Mocka api: nada sai para o banco. */
 import test, { after } from 'node:test';
@@ -218,45 +218,25 @@ test('CSV achata pessoa e aluno e neutraliza fórmula', async () => {
   await browser.close();
 });
 
-test('telefones: marcar atualizado no Box', async () => {
-  const { browser, page } = await abrir({ user: { id: 'u3', nome: 'Pedro', papel: 'secretaria', permissoes: {} }, perms: { secretaria: { pesquisa_tel: 'editar' } } });
-  await page.evaluate(() => setTab('telefones'));
-  await page.waitForSelector('.pswrap');
-  const t = await page.textContent('#board');
-  assert.match(t, /Telefones para atualizar no CNA Box/);
-  assert.match(t, /2 pendentes/);
-  assert.match(t, /\(21\) 9 1234-5678/);
-  assert.match(t, /\(21\) 3333-4444/);
-  assert.doesNotMatch(t, /No cadastro/);
-  assert.match(t, /A troca também vale para o WhatsApp do lead no CRM/);
-  await page.click('[data-ptok="t1"]');
-  await page.waitForTimeout(200);
-  const call = await page.evaluate(() => QA.api.find(x => x[0] === '/rpc/pesq_crm_telefone_feito'));
-  assert.deepEqual([call[1].p_id, call[1].p_feito], ['t1', true]);
-  await page.click('[data-ptv="0"]');
-  await page.waitForTimeout(200);
-  const ult = await page.evaluate(() => QA.api.filter(x => x[0] === '/rpc/pesq_crm_telefones').pop()[1]);
-  assert.equal(ult.p_pendentes, false);
-  if (SHOTS) await page.screenshot({ path: SHOTS + '/telefones-desktop.png', fullPage: true });
-  assert.deepEqual(page._erros || [], []);
-  await browser.close();
+test('Telefones do Box saiu do menu e do código (14/12/2026)', async () => {
+  for (const o of [{}, { user: { id: 'u3', nome: 'Pedro', papel: 'secretaria', permissoes: {} }, perms: { secretaria: { pesquisa_tel: 'editar' } } }]) {
+    const { browser, page } = await abrir(o);
+    assert.equal(await page.$('#snav a[data-t="telefones"]'), null, 'item de menu');
+    assert.equal(await page.$('#nbTelefones'), null, 'badge');
+    assert.equal(await page.evaluate(() => typeof openTelefones), 'undefined');
+    assert.equal(await page.evaluate(() => QA.api.filter(x => /pesq_crm_telefone/.test(x[0])).length), 0, 'nenhuma chamada às RPCs de telefone');
+    assert.doesNotMatch(await page.textContent('#snav'), /Telefones/);
+    await browser.close();
+  }
 });
 
 test('menu escondido para quem não tem o módulo', async () => {
-  /* secretaria: telefones sim, pesquisa e indicações não */
+  /* secretaria com pesquisa_tel: pesquisa e indicações não aparecem */
   let r = await abrir({ user: { id: 'u3', nome: 'Pedro', papel: 'secretaria', permissoes: {} }, perms: { secretaria: { pesquisa_tel: 'editar' } } });
-  let vis = await r.page.evaluate(() => ['pesquisa', 'telefones', 'indicacoes'].map(t => document.querySelector('#snav a[data-t="' + t + '"]').style.display !== 'none'));
-  assert.deepEqual(vis, [false, true, false]);
+  let vis = await r.page.evaluate(() => ['pesquisa', 'indicacoes'].map(t => document.querySelector('#snav a[data-t="' + t + '"]').style.display !== 'none'));
+  assert.deepEqual(vis, [false, false]);
   await r.page.evaluate(() => setTab('pesquisa'));
   assert.notEqual(await r.page.evaluate(() => tab), 'pesquisa');
-  await r.browser.close();
-  /* pedagógico sem nada: nenhuma das três; ver telefones não mostra o botão de marcar */
-  r = await abrir({ user: { id: 'u4', nome: 'Pedro', papel: 'pedagogico', permissoes: { pesquisa_tel: 'ver' } }, perms: {} });
-  vis = await r.page.evaluate(() => ['pesquisa', 'telefones', 'indicacoes'].map(t => document.querySelector('#snav a[data-t="' + t + '"]').style.display !== 'none'));
-  assert.deepEqual(vis, [false, true, false]);
-  await r.page.evaluate(() => setTab('telefones'));
-  await r.page.waitForSelector('.pswrap');
-  assert.equal(await r.page.$('[data-ptok]'), null);
   await r.browser.close();
   /* coordenação com pesquisa ver: painel abre, sem botões de demanda */
   r = await abrir({ user: { id: 'u5', nome: 'Pedro', papel: 'coordenacao', permissoes: {} }, perms: { coordenacao: { pesquisa: 'ver' } } });
@@ -268,7 +248,7 @@ test('menu escondido para quem não tem o módulo', async () => {
 });
 
 for (const [w, tema] of [[380, 'light'], [380, 'dark'], [1440, 'light'], [1440, 'dark']]) {
-  test(`painel e telefones em ${w}px, tema ${tema}`, async () => {
+  test(`painel em ${w}px, tema ${tema}`, async () => {
     const { browser, page } = await painel({ w, tema });
     const cabe = () => page.evaluate(() => { const b = document.querySelector('.pswrap'); return b.scrollWidth <= b.clientWidth + 2 && document.documentElement.scrollWidth <= window.innerWidth + 2; });
     assert.ok(await cabe(), 'painel estoura a largura');
@@ -279,10 +259,6 @@ for (const [w, tema] of [[380, 'light'], [380, 'dark'], [1440, 'light'], [1440, 
     await page.click('[data-psdem="n1"]');
     await page.waitForSelector('#gov.open');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/pesquisa-demanda-${w}-${tema}.png` });
-    await page.evaluate(() => { uiModalClose(); setTab('telefones'); });
-    await page.waitForSelector('.pshead');
-    assert.ok(await cabe(), 'telefones estoura a largura');
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/telefones-${w}-${tema}.png`, fullPage: true });
     assert.deepEqual(page._erros || [], []);
     await browser.close();
   });
@@ -419,7 +395,7 @@ test('respostas: modal anônimo não mostra nem tenta deduzir identificação', 
   await browser.close();
 });
 
-for (const [w, tema] of [[380, 'light'], [380, 'dark']]) {
+for (const [w, tema] of [[380, 'light'], [380, 'dark'], [1440, 'light'], [1440, 'dark']]) {
   test(`respostas em ${w}px, tema ${tema}`, async () => {
     const { browser, page } = await respostas({ w, tema });
     const cabe = () => page.evaluate(() => { const b = document.querySelector('.pswrap'); return b.scrollWidth <= b.clientWidth + 2 && document.documentElement.scrollWidth <= window.innerWidth + 2; });
