@@ -56,7 +56,8 @@ const assert=(c,m)=>{ if(!c){console.log('FALHOU:',m);process.exitCode=1;} else 
     const r=await page.evaluate(id=>{const w=document.querySelector(`.wam[data-m="${id}"]`),t=w.querySelector('.wamtool');const a=w.getBoundingClientRect(),b=t.getBoundingClientRect();return {op:getComputedStyle(t).opacity,bl:a.left,br:a.right,tl:b.left,tr:b.right,n:t.querySelectorAll('button').length};},id);
     assert(r.op==='1','barra visível no hover '+id);
     assert(id==='m3'? r.tr<=r.bl+1 : r.tl>=r.br-1, 'barra fora do balão, na lateral ('+id+')');
-    assert(r.n===4,'4 botões em '+id+' ('+r.n+')');
+    const esp={m1:3,m3:5,m4:3}[id];
+    assert(r.n===esp,esp+' botões em '+id+' ('+r.n+')');
   }
   // mover do balão até a barra sem perder o hover
   const tb=await page.locator('.wam[data-m="m1"] .wamtool button[data-mfwd]').boundingBox();
@@ -74,12 +75,17 @@ const assert=(c,m)=>{ if(!c){console.log('FALHOU:',m);process.exitCode=1;} else 
   await page.hover('.wam[data-m="m1"]');await page.click('.wam[data-m="m1"] [data-mresp]');
   assert(await page.locator('.wacit').count()===1,'responder cita no compositor');
   await page.click('#wacitx');
-  // mais -> editar
-  await page.hover('.wam[data-m="m3"]');await page.click('.wam[data-m="m3"] [data-mact]');
-  assert(await page.locator('#waedir').count()===1,'modal Mais tem Editar');
-  await page.click('#waedir');
+  // sem botão Mais; editar e apagar direto na barra (só mensagem da escola)
+  assert(await page.locator('[data-mact]').count()===0,'sem botão Mais');
+  assert(await page.locator('.wam[data-m="m1"] [data-med], .wam[data-m="m1"] [data-mapag]').count()===0,'mensagem do contato não tem editar/apagar');
+  await page.hover('.wam[data-m="m3"]');await page.click('.wam[data-m="m3"] [data-med]');
   assert(await page.inputValue('#watxt')==='Implementei algumas coisas novas','editar leva texto sem assinatura ao compositor');
   await page.click('#wacitx');
+  await page.hover('.wam[data-m="m3"]');await page.click('.wam[data-m="m3"] [data-mapag]');
+  await page.evaluate(()=>QA.send=[]);
+  await page.click('#waapok');await page.waitForTimeout(200);
+  q=await page.evaluate(()=>QA.send);
+  assert(JSON.stringify(q[0])===JSON.stringify(['wa-send',{acao:'apagar',mensagem_id:'m3'}]),'apagar pede confirmação e manda acao apagar');
   // encaminhar texto
   await page.hover('.wam[data-m="m3"]');await page.click('.wam[data-m="m3"] [data-mfwd]');
   const nomes=await page.locator('#wafwdl .nm').allTextContents();

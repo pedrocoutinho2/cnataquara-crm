@@ -252,14 +252,10 @@ test('editar: leva o texto sem assinatura ao compositor e manda acao editar', as
   const { browser, page } = await abrir();
   try {
     await abrirConversa(page);
-    /* 14/12/2026: editar saiu da barra e foi para o menu Mais (⌄) da lateral do balão */
-    await page.hover('.wam[data-m="m1"]');
-    await page.click('[data-mact="m1"]');
-    assert.equal(await page.locator('#waedir').count(), 0, 'não edita mensagem do contato');
-    await page.click('#wamx');
+    /* 14/12/2026: editar é o lápis da barra na lateral do balão */
+    assert.equal(await page.locator('[data-med="m1"]').count(), 0, 'não edita mensagem do contato');
     await page.hover('.wam[data-m="m2"]');
-    await page.click('[data-mact="m2"]');
-    await page.click('#waedir');
+    await page.click('[data-med="m2"]');
     assert.equal(await page.inputValue('#watxt'), 'Oi Maria');
     assert.match(await page.textContent('.wacit'), /Editando mensagem/);
     await page.fill('#watxt', 'Oi Maria, tudo bem?');

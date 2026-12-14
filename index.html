@@ -6195,7 +6195,8 @@ function waLigar(){
   const seg=$('waseguir');if(seg)seg.onclick=waSeguirModal;
   const nm=$('wanome');if(nm)nm.onclick=waNomeModal;
   const sas=$('wasairseg');if(sas)sas.onclick=function(){waSeguir(WA.sel,WA.eu.usuario_id,false);};
-  document.querySelectorAll('[data-mact]').forEach(function(b){b.onclick=function(e){e.stopPropagation();waMsgAcoes(b.dataset.mact);};});
+  document.querySelectorAll('[data-med]').forEach(function(b){b.onclick=function(e){e.stopPropagation();waCitar(b.dataset.med,true);};});
+  document.querySelectorAll('[data-mapag]').forEach(function(b){b.onclick=function(e){e.stopPropagation();waApagarMsg(b.dataset.mapag);};});
   document.querySelectorAll('[data-mresp]').forEach(function(b){b.onclick=function(e){e.stopPropagation();waCitar(b.dataset.mresp,false);};});
   document.querySelectorAll('[data-mreac]').forEach(function(b){b.onclick=function(e){e.stopPropagation();if(WA.reacPop===b.dataset.mreac)waReacFechar();else waReacAbrir(b.dataset.mreac);};});
   document.querySelectorAll('[data-mfwd]').forEach(function(b){b.onclick=function(e){e.stopPropagation();waEncaminhar(b.dataset.mfwd);};});
@@ -6392,39 +6393,26 @@ async function waSugestao(aceitar){
 /* ---- ações na mensagem: reagir, editar, apagar (Evolution) ---- */
 const WAREAC=['\u{1F44D}','\u2764\uFE0F','\u{1F602}','\u{1F62E}','\u{1F64F}','\u{1F44F}'];
 function waPodeAgir(c,m){return !!(c&&waEvo(c)&&waPodeResp(c)&&m&&m.wa_message_id&&!m.apagada&&m.status!=='falhou');}
-function waMsgAcoes(id){
-  const c=WA.conversas.find(function(x){return x.id===WA.sel;});
-  const m=WA.msgs.find(function(x){return x.id===id;});
-  if(!c||!m)return;
-  const idade=Date.now()-new Date(m.wa_timestamp||m.created_at).getTime();
-  const sai=m.direcao==='saida';
-  const podeEd=sai&&m.tipo==='texto'&&idade<15*60000;
-  const podeAp=sai&&idade<48*3600000;
-  const atual=(m.reacoes||{}).nos||'';
-  uiModal('Mensagem',String(m.texto||('['+m.tipo+']')).slice(0,90),
-    '<div class="wadl" style="margin-top:0">Reagir</div><div class="wareacs">'
-    +WAREAC.map(function(e){return '<button class="wareacb'+(e===atual?' on':'')+'" data-reac="'+esc(e)+'">'+e+'</button>';}).join('')
-    +(atual?'<button class="walead" data-reac="">Tirar reação</button>':'')+'</div>'
-    +(podeEd?'<div class="wadl">Editar</div><button class="walead" id="waedir">&#9998; Editar no campo de mensagem</button>':'')
-    +(sai&&!podeEd&&m.tipo==='texto'?'<div class="mut" style="margin-top:10px">O WhatsApp só deixa editar até 15 minutos depois do envio.</div>':''),
-    (podeAp?'<button class="btn danger" id="waapag">Apagar para todos</button>':'')+'<span style="flex:1"></span><button class="btn" id="wamx">Fechar</button>');
-  $('wamx').onclick=uiModalClose;
-  document.querySelectorAll('[data-reac]').forEach(function(b){b.onclick=function(){waAcaoMsg({acao:'reagir',mensagem_id:id,emoji:b.dataset.reac===atual?'':b.dataset.reac},'Reação enviada.');};});
-  const ed=$('waedir');
-  if(ed)ed.onclick=function(){uiModalClose();waCitar(id,true);};
-  const ap=$('waapag');
-  if(ap)ap.onclick=function(){
-    if(!ap.classList.contains('confirm')){ap.classList.add('confirm');ap.textContent='Confirmar: apagar para todos';return;}
-    waAcaoMsg({acao:'apagar',mensagem_id:id},'Mensagem apagada no WhatsApp. No CRM ela fica registrada.');
-  };
-}
 /* ---- barra de ações na lateral do balão, reação rápida e encaminhar (14/12/2026) ---- */
 const WAICOMSG={
   reac:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>',
   resp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
   fwd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/></svg>',
-  mais:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'
+  ed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  apag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>'
 };
+function waPodeApagarMsg(c,m){
+  if(!waPodeAgir(c,m)||m.direcao!=='saida')return false;
+  return Date.now()-new Date(m.wa_timestamp||m.created_at).getTime()<48*3600000;
+}
+function waApagarMsg(id){
+  const m=WA.msgs.find(function(x){return x.id===id;});if(!m)return;
+  uiModal('Apagar para todos',waSemMarca(waTrecho(m)).slice(0,90),
+    '<div>A mensagem some do WhatsApp do contato. No CRM ela continua registrada, marcada como apagada.</div>',
+    '<span style="flex:1"></span><button class="btn" id="waapx">Cancelar</button><button class="btn danger" id="waapok">Apagar para todos</button>');
+  $('waapx').onclick=uiModalClose;
+  $('waapok').onclick=function(){this.disabled=true;waAcaoMsg({acao:'apagar',mensagem_id:id},'Mensagem apagada no WhatsApp. No CRM ela fica registrada.');};
+}
 function waPodeEncaminhar(m){
   return !!(m&&waPodeEditar()&&!m.apagada&&m.status!=='falhou'&&m.status!=='pendente'&&(m.texto||m.midia_path));
 }
@@ -6433,7 +6421,8 @@ function waToolHTML(sel,m){
   if(waPodeAgir(sel,m))b+='<button data-mreac="'+id+'" title="Reagir" aria-label="Reagir">'+WAICOMSG.reac+'</button>';
   if(waPodeCitar(sel,m))b+='<button data-mresp="'+id+'" title="Responder" aria-label="Responder">'+WAICOMSG.resp+'</button>';
   if(waPodeEncaminhar(m))b+='<button data-mfwd="'+id+'" title="Encaminhar" aria-label="Encaminhar">'+WAICOMSG.fwd+'</button>';
-  if(waPodeAgir(sel,m))b+='<button data-mact="'+id+'" title="Mais opções" aria-label="Mais opções">'+WAICOMSG.mais+'</button>';
+  if(waPodeEditarMsg(sel,m))b+='<button data-med="'+id+'" title="Editar" aria-label="Editar">'+WAICOMSG.ed+'</button>';
+  if(waPodeApagarMsg(sel,m))b+='<button data-mapag="'+id+'" title="Apagar para todos" aria-label="Apagar para todos">'+WAICOMSG.apag+'</button>';
   return b?'<div class="wamtool" role="toolbar" aria-label="Ações da mensagem">'+b+'</div>':'';
 }
 /* toque: sem hover, tocar no balão mostra a barra (embaixo dele) */

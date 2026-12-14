@@ -517,9 +517,11 @@ Patch: `qa/patch-delegacao.py`. Teste: `qa/delegacao.test.mjs` (12 casos, com e 
 (`waReacAbrir`, 6 reações rápidas em `#wareacpop`, sem modal), Responder (`waCitar`), **Encaminhar**
 (`waEncaminhar`, até 5 conversas que a pessoa pode responder; texto vai sem a assinatura antiga, o `wa-send` põe a
 de quem encaminha; mídia é baixada pelo `wa-media` e reenviada como `acao:'midia'`/`'figurinha'`, só para conta
-Evolution) e Mais (`waMsgAcoes`: Editar leva ao compositor, Apagar para todos). Sem `wa-send` novo: encaminhar não
-marca "Encaminhada" no WhatsApp. Toque (`hover:none`): tocar no balão mostra a barra embaixo (`waToqueMsg`).
-Patch: `qa/patch-acoes-mensagem.py`. Teste: `qa/acoes-mensagem.test.mjs`.
+Evolution), Editar (lápis, só texto da escola até 15 min → compositor, `waCitar(id,true)`) e Apagar para todos
+(lixeira, só mensagem da escola até 48 h, com confirmação, `waApagarMsg`). Não há botão "Mais" (saiu na v2, mesmo
+dia; `waMsgAcoes` removida). Sem `wa-send` novo: encaminhar não marca "Encaminhada" no WhatsApp. Toque
+(`hover:none`): tocar no balão mostra a barra embaixo (`waToqueMsg`).
+Patches: `qa/patch-acoes-mensagem.py` e `qa/patch-acoes-mensagem-v2.py`. Teste: `qa/acoes-mensagem.test.mjs`.
 
 **Nova conversa (25/11/2026):** botão "+ Nova conversa" no topo da lista (`waNovaConversa`, quem tem
 nível ≥ editar em Conversas). Número + mensagem (+ nome opcional). Conversa nova sai **sempre pelo número principal** da unidade
