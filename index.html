@@ -259,6 +259,18 @@ header{background:var(--white);border-bottom:3px solid var(--red);padding:12px 2
 .sfoot .btn{padding:6px 11px;font-size:12px;flex:none}
 .sfoot{flex-wrap:wrap}
 .sfoot .unidSw{order:5;flex:1 1 100%;max-width:none;width:100%}
+/* versao do sistema (15/12/2026) */
+.sfoot .sver{order:6;flex:1 1 100%;background:none;border:0;padding:2px 0 0;text-align:left;font-size:10.5px;color:var(--gray);cursor:pointer;font-family:inherit}
+.sfoot .sver:hover{color:var(--blue);text-decoration:underline}
+body.sideMin .sfoot .sver{text-align:center;font-size:9.5px}
+body.sideMin .sfoot .sver .svl{display:none}
+#novov .novv{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+#novov .novv.atual{border-color:var(--blue);background:var(--surface)}
+#novov .novv h3{font-family:'Poppins';font-size:14px;color:var(--blue);margin:0 0 2px}
+#novov .novv .novd{font-size:11.5px;color:var(--gray);margin-bottom:8px}
+#novov .novv ul{margin:0;padding-left:18px}
+#novov .novv li{font-size:13px;color:var(--ink);margin:4px 0;line-height:1.45}
+#novov .novant{font-size:11px;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:.4px;margin:16px 0 8px}
 body.sideMin .sfoot .unidSw{font-size:10px;padding:4px 2px}
 .sclose{display:none}
 .sideOv{display:none}
@@ -2480,6 +2492,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
     <button class="unidSw off" id="unidSwM" type="button" title="Trocar unidade">Trocar unidade</button>
     <button class="btn" id="ssenha" type="button" title="Trocar minha senha">Senha</button>
     <button class="btn" id="slogout" type="button">Sair</button>
+    <button class="sver" id="sver" type="button" title="Ver novidades do sistema"></button>
   </div>
 </aside>
 <div class="mainwrap">
@@ -2641,6 +2654,18 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
       <button class="btn primary" id="ssalvar">Salvar e entrar</button>
       <button class="btn" id="scancelar">Sair</button>
     </div>
+  </div>
+</div>
+
+<div class="ov" id="novov">
+  <div class="modal" style="max-width:560px">
+    <div class="mhead">
+      <h2>Novidades do CRM</h2>
+      <div class="msub" id="novsub"></div>
+      <button class="mx" id="novx" aria-label="Fechar">&#10005;</button>
+    </div>
+    <div class="mbody" id="novbody"></div>
+    <div class="mfoot"><div class="spacer"></div><button class="btn primary" id="novok">Entendi</button></div>
   </div>
 </div>
 
@@ -8372,6 +8397,7 @@ function openAlerts(){
 }
 function closeAlerts(){
   $('aov').classList.remove('open');
+  if(NOVPEND){NOVPEND=false;setTimeout(abrirNovidades,250);}
   if(!$('ov').classList.contains('open'))unlockScroll();
 }
 async function goToAlert(t,id){
@@ -8541,6 +8567,69 @@ function isAdmin(){
   const u=USERS.find(function(x){return x.nome===currentUser;});
   return !!(u&&(u.admin||u.papel==='admin'));
 }
+/* ===== Versao e Novidades (15/12/2026, rede) =====
+   CRM_VERSOES[0] e a versao atual (formato AAAA.MM.DD, sufixo .2 se sair
+   mais de uma no mesmo dia). Mudanca SIGNIFICATIVA: adicionar uma entrada no
+   TOPO com aviso:true, e a janela abre sozinha uma vez por navegador
+   (localStorage 'crm_novidades_vista'). Ajuste pequeno: aviso:false, so
+   aparece no historico. Texto para a equipe, sem termo tecnico. */
+var CRM_VERSOES=[
+  {v:'2026.12.15',data:'15/12/2026',aviso:true,itens:[
+    'Conversas: as ações de cada mensagem (responder, encaminhar, editar e apagar) ficam ao lado do balão, sem precisar abrir menu.',
+    'Conversas: dá para encaminhar uma mensagem para outra conversa.',
+    'Pesquisa de satisfação: o painel mostra em que parte as pessoas desistem de responder e marca os comentários que vieram sem nota.',
+    'Clientes B2C: a lista carrega em partes, então nenhum lead fica de fora mesmo com a base grande.',
+    'Demandas ganhou contador no menu.',
+    'Saiu a tela Operação › Telefones do Box.',
+    'A versão do sistema aparece no rodapé do menu. Clique nela para rever as novidades quando quiser.'
+  ]},
+  {v:'2026.12.09',data:'09/12/2026',aviso:false,itens:[
+    'Mural de avisos: comunicados e promoções podem ser publicados para a rede toda, com ajuste por unidade (só admin).',
+    'Parcerias: contatos com aniversário, alerta de brinde, contrato e portal de benefícios.'
+  ]},
+  {v:'2026.12.04',data:'04/12/2026',aviso:false,itens:[
+    'Tema escuro, com botão para alternar no cabeçalho.',
+    'Formatação de texto (negrito, itálico, listas) em todas as caixas de texto.'
+  ]}
+];
+var CRM_VERSAO=CRM_VERSOES[0].v;
+var NOVPEND=false;
+function novidadesHTML(){
+  return CRM_VERSOES.map(function(x,i){
+    return (i===1?'<div class="novant">Versões anteriores</div>':'')+
+      '<div class="novv'+(i===0?' atual':'')+'"><h3>Versão '+esc(x.v)+'</h3><div class="novd">'+esc(x.data)+'</div>'+
+      '<ul>'+x.itens.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul></div>';
+  }).join('');
+}
+function abrirNovidades(){
+  $('novsub').textContent='Você está na versão '+CRM_VERSAO+'.';
+  $('novbody').innerHTML=novidadesHTML();
+  $('novov').classList.add('open');lockScroll();
+}
+function fecharNovidades(){
+  $('novov').classList.remove('open');
+  try{localStorage.setItem('crm_novidades_vista',CRM_VERSAO);}catch(e){}
+  if(!$('ov').classList.contains('open')&&!$('aov').classList.contains('open'))unlockScroll();
+}
+/* ultima versao com aviso que este navegador ainda nao viu */
+function novidadeNova(){
+  var vista=null;try{vista=localStorage.getItem('crm_novidades_vista');}catch(e){}
+  for(var i=0;i<CRM_VERSOES.length;i++){
+    if(CRM_VERSOES[i].v===vista)return false;
+    if(CRM_VERSOES[i].aviso)return true;
+  }
+  return false;
+}
+function novidadesAuto(){
+  if(!novidadeNova())return;
+  if($('aov').classList.contains('open')||$('ov').classList.contains('open')){NOVPEND=true;return;}
+  abrirNovidades();
+}
+$('sver').innerHTML='<span class="svl">Versão </span>'+esc(CRM_VERSAO);
+$('sver').onclick=function(){closeDrawer();abrirNovidades();};
+$('novx').onclick=fecharNovidades;
+$('novok').onclick=fecharNovidades;
+
 function entrar(){
   somUnlock();pedeNotif();
   $('login').classList.add('off');
@@ -8552,6 +8641,7 @@ function entrar(){
   setTab(tabLiberada('inicio')?'inicio':primeiraTabPermitida());
   loadAlerts().then(function(){
     if(tab==='inicio')renderInicio();
+    setTimeout(novidadesAuto,500);
   });
   DIAAVISADO=false;DIAVEZES=0;
   checarFechamento();

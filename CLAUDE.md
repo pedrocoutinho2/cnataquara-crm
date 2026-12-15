@@ -880,3 +880,17 @@ Os módulos vêm de `crm_modulos` (a tela de Equipe já lista sozinha). Menu por
 Edge Functions da pesquisa (`verify_jwt` off, autenticação própria, CORS só `pesquisa.cnataquara.com.br`):
 `pesq-identificar`, `pesq-resposta-salvar`, `pesq-indicacao-criar`, `pesq-base-importar` (ticket de uso único
 ou sessão do CRM com `pesquisa` total). Secret `PESQ_SALT` só em `supabase secrets`.
+
+### Versão e Novidades (desde 15/12/2026)
+
+- `CRM_VERSOES` no script principal (bloco "Versao e Novidades"). A primeira
+  entrada é a versão atual (`CRM_VERSAO`), formato `AAAA.MM.DD` (sufixo `.2`
+  se sair mais de uma no mesmo dia). Aparece no rodapé do menu (`#sver`);
+  o clique abre o histórico (`#novov`).
+- **Toda mudança significativa** entra no TOPO de `CRM_VERSOES` com
+  `aviso:true`, no mesmo commit, com texto para a equipe (sem termo técnico,
+  sem travessão). A janela abre sozinha uma vez por navegador
+  (`localStorage.crm_novidades_vista`), depois dos alertas de contato.
+  Ajuste pequeno: `aviso:false` (só histórico) ou não registra.
+- Patch de origem: `qa/patch-versao-novidades.py`; teste:
+  `qa/versao-novidades.test.mjs`.
