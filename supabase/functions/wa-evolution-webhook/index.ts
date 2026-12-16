@@ -1,4 +1,4 @@
-// wa-evolution-webhook v7 · recebe eventos da Evolution API (WhatsApp não oficial, fase 1).
+// wa-evolution-webhook v9 · recebe eventos da Evolution API (WhatsApp não oficial, fase 1).
 // Decisões: 2026-10-03-whatsapp-api-nao-oficial-fase-1 (Evolution escolhida em 05/10/2026).
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md
 //
@@ -33,6 +33,16 @@
 //   - evento só de grupo/status/canal volta 200 ANTES de qualquer acesso ao banco (nem crm_wa_eventos);
 //   - a conta da instância fica em cache na memória por 60s (antes: 1 SELECT por evento);
 //   - mensagem com mais de 10 min não dispara sugestão por IA (cada uma prendia uma tarefa de 40s).
+// v8 (16/12/2026, Dani D2):
+//   - conversa que nasce com a Dani (dani_status 'ativa') NÃO vira lead aqui: a Dani cria a ficha na transferência;
+//   - eco do fromMe de mensagem que a Dani enviou casa com o registro dela (crm_dani_eco) e não é gravado de novo
+//     (sem isso o eco contaria como "humano respondeu" e encerraria a Dani).
+// v9 (16/12/2026):
+//   - contato compartilhado: o número sai do vCard (waid ou TEL) e vai para crm_wa_mensagens.contatos
+//     [{nome, numero, numeros[]}]; antes só o nome era gravado e o CRM não tinha como abrir a conversa;
+//   - edição cifrada: o WhatsApp passou a mandar edição como secretEncryptedMessage (secretEncType 2 =
+//     MESSAGE_EDIT) e a Evolution não decifra. Não vira mais bolha "[secretEncryptedMessage]": marca a
+//     mensagem original como editada + editada_sem_texto (o texto novo só aparece no celular).
 // o apikey que a Evolution manda no corpo nunca é gravado (o trigger do banco também remove).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -83,7 +93,33 @@ function ts(v: unknown): string {
   return s > 0 ? new Date(s * 1000).toISOString() : new Date().toISOString();
 }
 
-type Info = { tipo: string; texto: string | null; mime: string | null; nome: string | null; midia: boolean; contexto: string | null } | null;
+// v9: contato compartilhado. Só nome e números saem do vCard (e-mail, endereço etc. ficam de fora).
+// numero = o primeiro com waid (é conta de WhatsApp); senão o primeiro TEL. Sem DDI, assume 55.
+function numerosVcard(vcard: string | null | undefined): string[] {
+  const v = String(vcard ?? '');
+  const out: string[] = [];
+  const add = (n: string) => {
+    let d = n.replace(/\D/g, '');
+    if (d.length === 10 || d.length === 11) d = '55' + d;
+    if (d.length >= 12 && !out.includes(d)) out.push(d);
+  };
+  for (const m of v.matchAll(/waid=(\d+)/gi)) add(m[1]);
+  for (const linha of v.split(/\r?\n/)) {
+    if (!/^(item\d+\.)?TEL/i.test(linha)) continue;
+    const i = linha.lastIndexOf(':');
+    if (i >= 0) add(linha.slice(i + 1));
+  }
+  return out;
+}
+function contatoDe(c: J | undefined): J | null {
+  if (!c) return null;
+  const nums = numerosVcard(c.vcard);
+  const nome = String(c.displayName ?? '').trim() || (String(c.vcard ?? '').match(/^FN:(.*)$/m)?.[1] ?? '').trim();
+  if (!nome && !nums.length) return null;
+  return { nome: nome || null, numero: nums[0] ?? null, numeros: nums };
+}
+
+type Info = { tipo: string; texto: string | null; mime: string | null; nome: string | null; midia: boolean; contexto: string | null; contatos?: J[] | null } | null;
 
 function extrair(msg: J | undefined): Info {
   if (!msg) return null;
@@ -103,12 +139,18 @@ function extrair(msg: J | undefined): Info {
     const l = m.locationMessage;
     return { tipo: 'localizacao', texto: [l.name, l.address, `${l.degreesLatitude},${l.degreesLongitude}`].filter(Boolean).join(' | '), mime: null, nome: null, midia: false, contexto: null };
   }
-  if (m.contactMessage) return { tipo: 'contato', texto: m.contactMessage.displayName ?? null, mime: null, nome: null, midia: false, contexto: null };
-  if (m.contactsArrayMessage) return { tipo: 'contato', texto: (m.contactsArrayMessage.contacts ?? []).map((c: J) => c?.displayName).filter(Boolean).join(', '), mime: null, nome: null, midia: false, contexto: null };
+  if (m.contactMessage) {
+    const c = contatoDe(m.contactMessage);
+    return { tipo: 'contato', texto: m.contactMessage.displayName ?? c?.nome ?? null, mime: null, nome: null, midia: false, contexto: ctx(m.contactMessage), contatos: c ? [c] : null };
+  }
+  if (m.contactsArrayMessage) {
+    const cs = (m.contactsArrayMessage.contacts ?? []).map((c: J) => contatoDe(c)).filter(Boolean) as J[];
+    return { tipo: 'contato', texto: (m.contactsArrayMessage.contacts ?? []).map((c: J) => c?.displayName).filter(Boolean).join(', ') || null, mime: null, nome: null, midia: false, contexto: ctx(m.contactsArrayMessage), contatos: cs.length ? cs : null };
+  }
   if (m.buttonsResponseMessage) return { tipo: 'interativo', texto: m.buttonsResponseMessage.selectedDisplayText ?? null, mime: null, nome: null, midia: false, contexto: null };
   if (m.listResponseMessage) return { tipo: 'interativo', texto: m.listResponseMessage.title ?? null, mime: null, nome: null, midia: false, contexto: null };
   // reação, apagar, protocolo e afins não viram mensagem na caixa
-  if (m.reactionMessage || m.protocolMessage || m.senderKeyDistributionMessage || m.messageContextInfo && Object.keys(m).length === 1) return null;
+  if (m.reactionMessage || m.protocolMessage || m.secretEncryptedMessage || m.senderKeyDistributionMessage || m.messageContextInfo && Object.keys(m).length === 1) return null;
   const k = Object.keys(m).find((x) => x !== 'messageContextInfo') ?? 'desconhecido';
   return { tipo: 'sistema', texto: `[${k}]`, mime: null, nome: null, midia: false, contexto: null };
 }
@@ -160,14 +202,15 @@ async function resolverConversa(conta: Conta, numero: string, nomePerfil: string
   const { data: nova, error } = await db.from('crm_wa_conversas').insert({
     conta_id: conta.id, wa_id: numero, numero_e164: '+' + numero, wa_chave: k,
     nome_perfil: nomePerfil, lead_id: leadId, lead_ambiguo: ambiguo,
-  }).select('id, atendente_id').single();
+  }).select('id, atendente_id, dani_status').single();
   if (error?.code === '23505') {
     // corrida com outro evento da mesma conversa
     const { data: outra } = await db.from('crm_wa_conversas').select('id').eq('conta_id', conta.id).eq('wa_id', numero).single();
     return outra!.id as string;
   }
   if (error) throw error;
-  if (!leadId) await leadAutomatico(conta, nova.id as string, nova.atendente_id as string | null, numero, nomePerfil);
+  // v8: com a Dani ativa a ficha nasce na transferência (crm_dani_salvar_lead), já qualificada
+  if (!leadId && nova.dani_status !== 'ativa') await leadAutomatico(conta, nova.id as string, nova.atendente_id as string | null, numero, nomePerfil);
   return nova.id as string;
 }
 
@@ -180,11 +223,17 @@ async function mensagem(conta: Conta, data: J): Promise<string | null> {
   if (bruto.reactionMessage) return await reacao(conta, data, bruto.reactionMessage);
   const proto = bruto.protocolMessage ?? bruto.editedMessage?.message?.protocolMessage;
   if (proto) return await protocolo(conta, proto);
+  if (bruto.secretEncryptedMessage) return await edicaoCifrada(conta, bruto.secretEncryptedMessage);
   if (!numero) throw new Error(`numero_nao_identificado:${key?.remoteJid ?? ''}`);
   const info = extrair(data?.message);
   if (!info) return 'ignorado:sem_conteudo';
   const fromMe = key?.fromMe === true;
   const conversaId = await resolverConversa(conta, numero, fromMe ? null : (data?.pushName ?? null));
+  // v8: eco de mensagem enviada pela Dani (ou já gravada pelo CRM): casa com o registro e não grava de novo
+  if (fromMe && key?.id) {
+    const { data: eco } = await db.rpc('crm_dani_eco', { p_conversa: conversaId, p_wa_id: key.id, p_texto: info.texto });
+    if (eco === true) return 'eco';
+  }
   const { error } = await db.from('crm_wa_mensagens').insert({
     conversa_id: conversaId,
     direcao: fromMe ? 'saida' : 'entrada',
@@ -197,6 +246,7 @@ async function mensagem(conta: Conta, data: J): Promise<string | null> {
     responde_a: info.contexto,
     status: fromMe ? 'enviado' : 'entregue',
     wa_timestamp: ts(data?.messageTimestamp),
+    contatos: info.contatos ?? null,
   });
   // 23505 = reentrega, ou eco de mensagem que o próprio CRM enviou
   if (error && error.code !== '23505') throw error;
@@ -246,8 +296,19 @@ async function protocolo(conta: Conta, p: J): Promise<string | null> {
   }
   const novo = textoEditado(p?.editedMessage);
   if (novo == null) return `ignorado:protocolo_${tipo || 'sem_tipo'}`;
-  await db.from('crm_wa_mensagens').update({ texto: novo, editada: true }).eq('id', m.id);
+  await db.from('crm_wa_mensagens').update({ texto: novo, editada: true, editada_sem_texto: false }).eq('id', m.id);
   return null;
+}
+
+// v9: edição cifrada (secretEncryptedMessage). secretEncType 2 = MESSAGE_EDIT; 1 = EVENT_EDIT (ignorado).
+// O texto novo não é decifrado aqui: a mensagem original fica marcada e o CRM avisa.
+async function edicaoCifrada(conta: Conta, s: J): Promise<string | null> {
+  const tipo = String(s?.secretEncType ?? '');
+  if (tipo !== '2' && tipo !== 'MESSAGE_EDIT') return `ignorado:secret_${tipo || 'sem_tipo'}`;
+  const m = await alvo(conta, s?.targetMessageKey?.id);
+  if (!m) return 'ignorado:edicao_cifrada_sem_alvo';
+  await db.from('crm_wa_mensagens').update({ editada: true, editada_sem_texto: true }).eq('id', m.id);
+  return 'edicao_cifrada';
 }
 
 // ---- sugestão de etapa (IA, modo sugestão) ---------------------------------------------
