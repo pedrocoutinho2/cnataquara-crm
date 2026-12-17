@@ -52,7 +52,7 @@ claro/escuro); toda a aplicação está no segundo. CSS novo entra só dentro do
   como dado no JS. No escuro, o CSS troca as escuras demais por uma versão
   clara (mapa `SERIE`/`FAIXA` no patch), igual no gráfico e na legenda. Cor
   nova de série: incluir no mapa se tiver contraste < 3:1 sobre `#1B1E25`.
-- Logo da franquia não é recolorido: no escuro ganha selo branco.
+- Logo CNA (17/12/2026): SVG inline só "CNA", sem "idiomas" (`LOGO_SVG`, `fill=currentColor`), injetado em `.logoImg`. Cor pelo CSS: #E91D3C no claro, branca no escuro, fundo transparente. Nada de selo branco nem PNG.
 - Patch de origem e critérios: `qa/patch-tema-escuro.py`.
 
 Arquivos do repo: `CLAUDE.md`, `CNAME`, `index.html`, `sql/`, `supabase/`,
