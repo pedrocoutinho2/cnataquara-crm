@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>/* tema claro/escuro: aplica antes de pintar. Ver "Tema claro/escuro" no script principal. */(function(){var t=null;try{t=localStorage.getItem('crm_tema');}catch(e){}if(t!=='dark'&&t!=='light'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t);})();</script>
-<title>CRM CNA · Escolas, Empresas e Clientes</title>
+<title>APP CNA</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="CRM CNA">
+<meta name="apple-mobile-web-app-title" content="APP CNA">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2687,7 +2687,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 <div class="ov" id="novov">
   <div class="modal" style="max-width:560px">
     <div class="mhead">
-      <h2>Novidades do CRM</h2>
+      <h2>Novidades do APP</h2>
       <div class="msub" id="novsub"></div>
       <button class="mx" id="novx" aria-label="Fechar">&#10005;</button>
     </div>
@@ -2700,7 +2700,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
   <div class="modal" style="max-width:760px">
     <div class="mhead">
       <h2>Claude Duet</h2>
-      <div class="msub">O Duet lê o CRM e sugere ações. Nada muda no funil sem a sua aprovação aqui.</div>
+      <div class="msub">O Duet lê o APP e sugere ações. Nada muda no funil sem a sua aprovação aqui.</div>
       <button class="mx" id="duetx" aria-label="Fechar">&#10005;</button>
     </div>
     <div class="mbody" id="duetbody"></div>
@@ -2711,7 +2711,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
   <div class="modal" style="max-width:820px">
     <div class="mhead">
       <h2>Envio ao CNA Box</h2>
-      <div class="msub" id="bxsub">Atendimentos registrados no CRM que vão para o Box com o login de cada consultor</div>
+      <div class="msub" id="bxsub">Atendimentos registrados no APP que vão para o Box com o login de cada consultor</div>
       <button class="mx" id="bxx" aria-label="Fechar">&#10005;</button>
     </div>
     <div class="mbody" id="bxbody"></div>
@@ -4386,7 +4386,7 @@ function pcSync(){
   $('pcNota').textContent=e271
     ?'Etapa Aguardando 27.1: o pr\u00f3ximo contato fica em 01/10, marcado pelo sistema.'
     :(sim?'O contato entra no hist\u00f3rico como efetivo e o lead fica agendado para a data abaixo.'
-         :'O CRM agenda o primeiro contato para daqui a 10 minutos e avisa o respons\u00e1vel.');
+         :'O APP agenda o primeiro contato para daqui a 10 minutos e avisa o respons\u00e1vel.');
 }
 function pcInit(){
   const box=$('pcBox');
@@ -4678,7 +4678,7 @@ function syncPend(){
   const st=CFG.leads.stages.find(function(x){return x.id===(l.etapa||'');});
   box.style.display='';
   box.innerHTML='<div class="itx"><b>Falta completar'+(st?' para a etapa \u201c'+esc(st.n)+'\u201d':'')+'</b>'
-    +'<p>'+esc(p.join(' \u00b7 '))+'. Pode salvar assim mesmo: o CRM cobra, n\u00e3o bloqueia.</p></div>';
+    +'<p>'+esc(p.join(' \u00b7 '))+'. Pode salvar assim mesmo: o APP cobra, n\u00e3o bloqueia.</p></div>';
 }
 
 function closeModal(){
@@ -5326,7 +5326,7 @@ const BOX_MOTREP_OPTS='<option value="">— escolha —</option><option value="v
 const BOX_AGENDA=['visita','reuniao','teste_nivel','experimental'];
 const BOX_PEND={data_nascimento:'Falta nascimento do aluno (vai provisório)',disponibilidade:'Falta disponibilidade de horário (vai provisório)',
   contato:'Falta WhatsApp ou e-mail',motivo_nao_efetivo:'Falta motivo do não efetivo',
-  motivo_repique:'Falta motivo do repique',consultor_sem_box:'Consultor sem login do Box no CRM'};
+  motivo_repique:'Falta motivo do repique',consultor_sem_box:'Consultor sem login do Box no APP'};
 const BOX_ST={pendente:'Aguardando aprovação',aguardando_dados:'Faltam dados',aprovado:'Aprovado, aguardando envio',
   enviado:'Enviado ao Box',erro:'Erro no envio',ignorado:'Ignorado'};
 var BX={itens:[],cred:null,filtro:'abertos',sel:{}};
@@ -6241,7 +6241,7 @@ function renderThread(sel){
     h+='<div class="meta">'
       +(sai&&m.template_nome?'<span>template</span>':'')
       +(m.apagada?'<span class="apg">&#128683; apagada no WhatsApp</span>':'')
-      +(m.editada?(m.editada_sem_texto?'<span class="waedsec" title="O WhatsApp mandou esta edição de um jeito que o CRM ainda não consegue ler. O texto acima é o original; o texto novo aparece no celular.">editada · texto novo só no celular</span>':'<span>editada</span>'):'')
+      +(m.editada?(m.editada_sem_texto?'<span class="waedsec" title="O WhatsApp mandou esta edição de um jeito que o APP ainda não consegue ler. O texto acima é o original; o texto novo aparece no celular.">editada · texto novo só no celular</span>':'<span>editada</span>'):'')
       +'<span>'+esc(waHora(m.wa_timestamp||m.created_at))+'</span>'
       +(sai?'<span class="st '+esc(m.status||'')+'">'+esc(WASTATUS[m.status]||m.status||'')+'</span>':'')
       +'</div>';
@@ -6592,10 +6592,10 @@ function waPodeApagarMsg(c,m){
 function waApagarMsg(id){
   const m=WA.msgs.find(function(x){return x.id===id;});if(!m)return;
   uiModal('Apagar para todos',waSemMarca(waTrecho(m)).slice(0,90),
-    '<div>A mensagem some do WhatsApp do contato. No CRM ela continua registrada, marcada como apagada.</div>',
+    '<div>A mensagem some do WhatsApp do contato. No APP ela continua registrada, marcada como apagada.</div>',
     '<span style="flex:1"></span><button class="btn" id="waapx">Cancelar</button><button class="btn danger" id="waapok">Apagar para todos</button>');
   $('waapx').onclick=uiModalClose;
-  $('waapok').onclick=function(){this.disabled=true;waAcaoMsg({acao:'apagar',mensagem_id:id},'Mensagem apagada no WhatsApp. No CRM ela fica registrada.');};
+  $('waapok').onclick=function(){this.disabled=true;waAcaoMsg({acao:'apagar',mensagem_id:id},'Mensagem apagada no WhatsApp. No APP ela fica registrada.');};
 }
 function waPodeEncaminhar(m){
   return !!(m&&waPodeEditar()&&!m.apagada&&m.status!=='falhou'&&m.status!=='pendente'&&(m.texto||m.midia_path));
@@ -7482,7 +7482,7 @@ function waNovaConversa(o){
   if(!sug&&WA.agentes.some(function(x){return x.usuario_id===eu;}))sug=eu;
   const sub=fixo?((lead?lead.nome+' · ':'')+waFmtNum(o.numero)):'';
   let body='';
-  if(fixo)body+='<div class="mut" style="margin-bottom:8px">Ainda não há conversa com este número no CRM.</div>';
+  if(fixo)body+='<div class="mut" style="margin-bottom:8px">Ainda não há conversa com este número no APP.</div>';
   else body+='<div class="f"><label>WhatsApp *</label><input id="wanovonum" inputmode="tel" placeholder="(21) 99999-9999" maxlength="20"></div>'
       +'<div class="f"><label>Nome</label><input id="wanovonome" maxlength="120" placeholder="Opcional"></div>';
   if(gestao){
@@ -8147,7 +8147,7 @@ async function carregarCfgUnidade(){
 }
 function aplicarNomeUnidade(){
   const n=UNIDINFO.nome;
-  document.title='CRM CNA'+(n?' '+n:'')+' · Escolas, Empresas e Clientes';
+  document.title='APP CNA'+(n?' · '+n:'');
   document.querySelectorAll('.unidadeNome').forEach(function(el){el.textContent=n?'APP · '+n:'APP';});
 }
 
@@ -8290,7 +8290,7 @@ async function salvarTrocaObrigatoria(){
     if(ok!==true){bt.disabled=false;err.textContent='N\u00e3o foi poss\u00edvel confirmar a senha tempor\u00e1ria. Entre de novo.';return;}
     fecharTroca();
     bt.disabled=false;
-    toast('Senha criada. Bem-vinda ao CRM.');
+    toast('Senha criada. Bem-vinda ao APP.');
     await posLogin();
   }catch(e){
     bt.disabled=false;
@@ -8823,15 +8823,19 @@ function isAdmin(){
    (localStorage 'crm_novidades_vista'). Ajuste pequeno: aviso:false, so
    aparece no historico. Texto para a equipe, sem termo tecnico. */
 var CRM_VERSOES=[
+  {v:'2026.12.17',data:'17/12/2026',aviso:true,itens:[
+    'O CRM agora se chama APP CNA.',
+    'A logo ficou só CNA e, no tema escuro, aparece em branco.'
+  ]},
   {v:'2026.12.16.2',data:'16/12/2026',aviso:true,itens:[
-    'O CRM pode ser instalado como aplicativo. No computador (Chrome ou Edge): clique no ícone de instalar no fim da barra de endereço. No iPhone: abra no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início. No Android: menu do Chrome › Instalar app.',
-    'Sem internet, o CRM continua abrindo para consulta: funil, conversas do WhatsApp (texto, sem fotos e áudios), turmas, preços e materiais, com os dados da última vez que você usou com internet. Uma faixa no topo avisa de quando são os dados.',
+    'O APP pode ser instalado como aplicativo. No computador (Chrome ou Edge): clique no ícone de instalar no fim da barra de endereço. No iPhone: abra no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início. No Android: menu do Chrome › Instalar app.',
+    'Sem internet, o APP continua abrindo para consulta: funil, conversas do WhatsApp (texto, sem fotos e áudios), turmas, preços e materiais, com os dados da última vez que você usou com internet. Uma faixa no topo avisa de quando são os dados.',
     'Sem internet não dá para salvar nada: o sistema avisa e nada fica guardado para enviar depois. Anote e registre quando a conexão voltar.',
-    'Os dados guardados ficam só no seu aparelho e somem ao sair do CRM ou depois de 7 dias.'
+    'Os dados guardados ficam só no seu aparelho e somem ao sair do APP ou depois de 7 dias.'
   ]},
   {v:'2026.12.16',data:'16/12/2026',aviso:true,itens:[
     'Conversas: contato compartilhado no WhatsApp vira um cartão com o número e dois botões, Conversar (abre a conversa com essa pessoa) e Criar lead (abre a ficha já preenchida e avisa se o número já é lead).',
-    'Conversas: quando a pessoa edita a mensagem no WhatsApp e o texto novo não chega ao CRM, a mensagem mostra "editada · texto novo só no celular". Aquelas mensagens estranhas [secretEncryptedMessage] não aparecem mais.'
+    'Conversas: quando a pessoa edita a mensagem no WhatsApp e o texto novo não chega ao APP, a mensagem mostra "editada · texto novo só no celular". Aquelas mensagens estranhas [secretEncryptedMessage] não aparecem mais.'
   ]},
   {v:'2026.12.15',data:'15/12/2026',aviso:true,itens:[
     'Conversas: as ações de cada mensagem (responder, encaminhar, editar e apagar) ficam ao lado do balão, sem precisar abrir menu.',
@@ -8964,7 +8968,7 @@ async function BOOT(){
     }
     showLogin();
     if(navigator.onLine===false){
-      $('lerr').textContent='Sem internet e sem dados guardados neste aparelho. O CRM abre sozinho quando a conexão voltar.';
+      $('lerr').textContent='Sem internet e sem dados guardados neste aparelho. O APP abre sozinho quando a conexão voltar.';
       window.addEventListener('online',function(){location.reload();},{once:true});
     }else{
       $('lerr').textContent='Não foi possível conectar. Verifique a conexão e recarregue a página.';
@@ -11727,7 +11731,7 @@ function renderInicio(){
   }
   /* fim de expediente de hoje */
   if(u.consultor&&!fechadoHoje&&agMin>=fimMin-30){
-    avisos+='<div class="ibox '+(agMin>=fimMin?'bad':'warn')+'"><div class="itx"><b>Hora de atualizar o CRM e fechar o dia</b>'+
+    avisos+='<div class="ibox '+(agMin>=fimMin?'bad':'warn')+'"><div class="itx"><b>Hora de atualizar o APP e fechar o dia</b>'+
       '<p>Seu expediente termina às '+jfim+'. Registre os contatos que ficaram pendentes, reagende o que não deu certo e feche o dia.</p></div>'+
       '<button class="dbtn" data-ifecha="'+hoje+'">Fechar o dia</button></div>';
   }
@@ -11893,7 +11897,7 @@ function buildAnalise(all,histMap){
   const n7=entreDatas('data_entrada',diasAtras(7),hoje).length;
   const n14=entreDatas('data_entrada',diasAtras(14),diasAtras(7)).length;
   if(n7===0&&n14===0){
-    itens.push({c:'neg',t:'<b>Nenhum lead novo nas últimas duas semanas.</b> A captação está parada — vale checar se os anúncios estão rodando e se os leads estão sendo registrados aqui no CRM.'});
+    itens.push({c:'neg',t:'<b>Nenhum lead novo nas últimas duas semanas.</b> A captação está parada — vale checar se os anúncios estão rodando e se os leads estão sendo registrados aqui no APP.'});
   }else if(n7>n14){
     itens.push({c:'pos',t:'<i>'+n7+' leads novos nos últimos 7 dias</i>, acima dos '+n14+' da semana anterior. Captação acelerando.'});
   }else if(n7<n14){
@@ -13324,7 +13328,7 @@ async function openTeam(){
     board.innerHTML='<div class="loading">N\u00e3o foi poss\u00edvel carregar a equipe.</div>';return;
   }
   board.innerHTML='<div class="eq">'+
-    '<div class="rcard"><div class="paneh"><h3>Equipe \u00b7 quem acessa o CRM</h3>'+
+    '<div class="rcard"><div class="paneh"><h3>Equipe \u00b7 quem acessa o APP</h3>'+
       '<button class="btn primary" id="nuadd">+ Adicionar pessoa</button></div><div id="eqlist">'+
     users.map(function(u){
       const ex=Object.keys(u.permissoes||{}).length;
@@ -13442,7 +13446,7 @@ function eqNovaPessoa(){
   '</div>';
   var foot='<button class="btn primary" id="nuok">Adicionar \u00e0 equipe</button>'+
     '<button class="btn" id="nucancel">Cancelar</button>';
-  uiModal('Adicionar pessoa','Equipe \u00b7 quem acessa o CRM',body,foot);
+  uiModal('Adicionar pessoa','Equipe \u00b7 quem acessa o APP',body,foot);
   $('nucancel').onclick=uiModalClose;
   $('nuok').onclick=eqCriarPessoa;
   uiFoco('nun');
@@ -13484,7 +13488,7 @@ function eqConfirmaVinculo(p,mail,papel){
     '</span></div><div class="full"><span style="font-size:11.5px;color:var(--gray);line-height:1.55;display:block">'+
     'Ela continua com o mesmo nome e a mesma senha. Aqui na '+esc(UN().nome)+' entra como '+esc(labelPapel(papel))+'.'+
     '</span></div></div>';
-  uiModal('Vincular pessoa','Equipe · quem acessa o CRM',body,
+  uiModal('Vincular pessoa','Equipe · quem acessa o APP',body,
     '<button class="btn primary" id="nvok">Vincular</button><button class="btn" id="nvcancel">Cancelar</button>');
   $('nvcancel').onclick=uiModalClose;
   $('nvok').onclick=async function(){
@@ -14438,7 +14442,7 @@ function agdFormCats(){
   h+='<div class="full"><label>Ponte com o Google Agenda (Apps Script)</label>'+
      '<input id="ag_gasurl" placeholder="URL do web app do Apps Script (https://script.google.com/macros/s/.../exec)" value="'+esc(cfg.gas_url||'')+'" style="margin-bottom:6px">'+
      '<input id="ag_gastoken" placeholder="Token secreto (o mesmo definido no script)" value="'+esc(cfg.gas_token||'')+'">'+
-     '<div style="font-size:11px;color:var(--gray);margin-top:4px">Deixe em branco para usar o calendário só no CRM, sem sincronizar com o Google.</div></div>';
+     '<div style="font-size:11px;color:var(--gray);margin-top:4px">Deixe em branco para usar o calendário só no APP, sem sincronizar com o Google.</div></div>';
   return h+'</div>';
 }
 
@@ -14708,7 +14712,7 @@ async function agdSyncEvento(ev,acao){
     }else throw new Error((j&&j.erro)||'resposta inválida do script');
   }catch(e){
     if(acao!=='delete'){try{await api('/crm_agenda_eventos?id=eq.'+ev.id,{method:'PATCH',body:JSON.stringify({gcal_sync:'erro'})});}catch(_e){}}
-    toast('Evento salvo no CRM, mas a sincronização com o Google falhou.');
+    toast('Evento salvo no APP, mas a sincronização com o Google falhou.');
   }
 }
 
@@ -15123,7 +15127,7 @@ function ataAbrirLeitura(r){
           (a?'assinou em '+brDate(String(a.assinado_em).slice(0,10))+' às '+String(a.assinado_em).slice(11,16):'aguardando')+'</span></div>';
       }).join('')+'</div>'+
     (r.hash_documento?'<div class="atahash">Documento congelado. Hash SHA-256: '+esc(r.hash_documento)+'</div>':'')+
-    (euAssino?'<div class="atasignbox"><label>Confirme com a sua senha do CRM para assinar</label>'+
+    (euAssino?'<div class="atasignbox"><label>Confirme com a sua senha do APP para assinar</label>'+
       '<input id="ata_senha" type="password" autocomplete="current-password" placeholder="Sua senha">'+
       '<div class="atahint">Ao assinar você declara que leu a ata e concorda com o registro acima.</div></div>':'')+
   '</div>';
@@ -19196,9 +19200,9 @@ function mtMatricula(p){
   var ult=fx.length?fx[fx.length-1].nivel:null;
   var rows=(p.meses||[]).map(function(m){
     var v=m.ajuste!=null?m.ajuste:(m.crm||0),mes=m.mes,lb=MTMES[+mes.slice(5,7)-1]+'/'+mes.slice(0,4);
-    var cel=ed?'<input class="mtin'+(m.ajuste!=null?' adj':'')+'" type="number" min="0" value="'+v+'" title="CRM: '+(m.crm||0)+'" aria-label="Realizado '+lb+'" onchange="mtAjuste(\''+mes+'\',this.value)">':mtN(v);
+    var cel=ed?'<input class="mtin'+(m.ajuste!=null?' adj':'')+'" type="number" min="0" value="'+v+'" title="APP: '+(m.crm||0)+'" aria-label="Realizado '+lb+'" onchange="mtAjuste(\''+mes+'\',this.value)">':mtN(v);
     return '<tr><td><b>'+lb+'</b></td><td class="n">'+mtN(m.ritmo_1)+'</td><td class="n mtgray">'+mtN(m.ritmo_ult)+'</td><td class="n">'+cel+
-      (m.ajuste!=null&&m.ajuste!==m.crm?'<div class="sub" style="font-size:11px;color:var(--gray)">CRM '+(m.crm||0)+'</div>':'')+'</td></tr>';}).join('');
+      (m.ajuste!=null&&m.ajuste!==m.crm?'<div class="sub" style="font-size:11px;color:var(--gray)">APP '+(m.crm||0)+'</div>':'')+'</td></tr>';}).join('');
   var t1=(p.meses||[]).reduce(function(a,m){return a+(m.ritmo_1||0);},0),tu=(p.meses||[]).reduce(function(a,m){return a+(m.ritmo_ult||0);},0);
   h+='<div class="mtgrid mtg2"><section class="mtcard"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>M\u00eas a m\u00eas</h3>'+
     '<span class="sub">ritmo s\u00f3 para acompanhar \u00b7 realizado edit\u00e1vel'+(ed?'':' por gest\u00e3o')+'</span></div>'+
@@ -19208,7 +19212,7 @@ function mtMatricula(p){
   var cons=(p.por_consultor||[]).map(function(c){return '<tr><td>'+esc(c.responsavel)+'</td><td class="n">'+mtN(c.n)+'</td></tr>';}).join('')||'<tr><td colspan="2" class="mtgray">Nenhum lead em fechado no per\u00edodo.</td></tr>';
   h+='<div style="display:flex;flex-direction:column;gap:14px"><section class="mtcard"><h3>Metas do per\u00edodo</h3><div class="mtfx">'+fxh+'</div>'+
     '<div class="sub">Comiss\u00e3o paga pela meta atingida no per\u00edodo.</div></section>'+
-    '<section class="mtcard"><h3>Matr\u00edculas por consultor</h3><table class="mttab"><tbody>'+cons+'</tbody></table><div class="sub">S\u00f3 acompanhamento, pelos leads em fechado no CRM.</div></section></div></div>';
+    '<section class="mtcard"><h3>Matr\u00edculas por consultor</h3><table class="mttab"><tbody>'+cons+'</tbody></table><div class="sub">S\u00f3 acompanhamento, pelos leads em fechado no APP.</div></section></div></div>';
   h+=mtAnoAno(p);
   return h;
 }
@@ -19228,7 +19232,7 @@ async function mtAjuste(mes,val){
   var aj=(n==null||n===(m&&m.crm||0))?null:n;
   try{
     await mtRpc('metas_salvar_periodo',{p:{inicio:p.inicio,fim:p.fim,status:p.status,meses:[{mes:mes,ritmo_1:m&&m.ritmo_1,ritmo_ult:m&&m.ritmo_ult,ajuste:aj}]}});
-    toast(aj==null?'Realizado volta a seguir o CRM.':'Realizado ajustado.');
+    toast(aj==null?'Realizado volta a seguir o APP.':'Realizado ajustado.');
     await mtRecarregar();
   }catch(e){toast(mtMsgErro(mtErro(e)));}
 }
@@ -19304,7 +19308,7 @@ function mtRemaMes(p){
   };
   return '<div class="mtgrid mtg2">'+tab(ic,'c','Rema contratual','secretaria')+tab(it,'t','Rema total','pedag\u00f3gico')+'</div>'+
     '<div class="sub" style="margin-top:-4px">Ritmo s\u00f3 para acompanhar: a comiss\u00e3o continua pela meta do per\u00edodo. '+
-    (hist?'Realizado m\u00eas a m\u00eas do hist\u00f3rico do Box.':'Realizado pela data da marca\u00e7\u00e3o no CRM ou, sem ela, pela data em que o relat\u00f3rio do Box trouxe a rema: aproximado.')+'</div>';
+    (hist?'Realizado m\u00eas a m\u00eas do hist\u00f3rico do Box.':'Realizado pela data da marca\u00e7\u00e3o no APP ou, sem ela, pela data em que o relat\u00f3rio do Box trouxe a rema: aproximado.')+'</div>';
 }
 function mtProximo(p,n){
   var ps=MT.d.periodos||[],i=ps.findIndex(function(x){return x.id===p.id;}),q=ps[i+1];
@@ -19520,7 +19524,7 @@ async function mtLerArquivo(file){
       '<div class="mtok">\u2713 Cabe\u00e7alho na linha '+(hi+1)+' \u00b7 '+rows.length+' alunos \u00b7 gerado em '+esc(gerado)+'</div>'+
       '<div class="mtgrid mtg3" style="margin-top:6px">'+st('Autom\u00e1tica',c(function(r){return !ct(r);}))+st('Contratual',c(ct))+st('Realizadas',c(function(r){return /^realizada$/i.test(r.status);}))+
       st('Pendentes',c(function(r){return /^pendente$/i.test(r.status);}))+st('N\u00e3o realizadas',c(function(r){return /n.o realizada/i.test(r.status);}))+st('Linhas',rows.length)+'</div>'+
-      '<div class="sub" style="margin-top:8px">O upload atualiza o status de cada aluno. Um "Pendente" do Box n\u00e3o desfaz uma marca\u00e7\u00e3o j\u00e1 feita no CRM. Quem saiu da lista deixa de contar.</div>';
+      '<div class="sub" style="margin-top:8px">O upload atualiza o status de cada aluno. Um "Pendente" do Box n\u00e3o desfaz uma marca\u00e7\u00e3o j\u00e1 feita no APP. Quem saiu da lista deixa de contar.</div>';
     $('mtUpGo').disabled=!rows.length;
   }catch(e){MT.up=null;$('mtUpPrev').innerHTML='<div class="mtok bad">\u26a0 '+esc(e.message||e)+'</div>';}
 }

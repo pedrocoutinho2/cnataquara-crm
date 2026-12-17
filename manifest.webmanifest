@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "CRM CNA",
-  "short_name": "CRM CNA",
-  "description": "CRM comercial da rede CNA",
+  "name": "APP CNA",
+  "short_name": "APP CNA",
+  "description": "APP da rede CNA",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

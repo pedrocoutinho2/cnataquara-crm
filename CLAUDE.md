@@ -52,6 +52,7 @@ claro/escuro); toda a aplicação está no segundo. CSS novo entra só dentro do
   como dado no JS. No escuro, o CSS troca as escuras demais por uma versão
   clara (mapa `SERIE`/`FAIXA` no patch), igual no gráfico e na legenda. Cor
   nova de série: incluir no mapa se tiver contraste < 3:1 sobre `#1B1E25`.
+- Nome na interface (17/12/2026): "APP CNA" (título da aba, manifest, rótulo ao lado da logo "APP · <unidade>"). Texto para a equipe diz "APP", nunca "CRM". Repo, tabelas `crm_*`, comentários e identificadores continuam CRM.
 - Logo CNA (17/12/2026): SVG inline só "CNA", sem "idiomas" (`LOGO_SVG`, `fill=currentColor`), injetado em `.logoImg`. Cor pelo CSS: #E91D3C no claro, branca no escuro, fundo transparente. Nada de selo branco nem PNG.
 - Patch de origem e critérios: `qa/patch-tema-escuro.py`.
 
