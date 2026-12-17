@@ -894,3 +894,7 @@ ou sessão do CRM com `pesquisa` total). Secret `PESQ_SALT` só em `supabase sec
   Ajuste pequeno: `aviso:false` (só histórico) ou não registra.
 - Patch de origem: `qa/patch-versao-novidades.py`; teste:
   `qa/versao-novidades.test.mjs`.
+
+### PWA e consulta sem internet (16/12/2026)
+
+**PWA e consulta sem internet (16/12/2026).** O `sw.js` serve a tela pela rede primeiro. O `api()` guarda cópia das leituras no IndexedDB `crm_offline` (pessoa + unidade, 7 dias, apagada ao sair) e devolve a cópia sem rede. Escrita sem rede falha, sem fila. RPC de leitura nova que deve funcionar offline entra em `OFF_RPC`. Path de leitura que muda (ex.: o `select` do funil) precisa mudar também em `offPreparar`. Patch: `qa/patch-pwa.py`. Teste: `qa/pwa.test.mjs` (`CRM_DIR=$(pwd)`; os outros testes de `qa/` usam `CRM_HTML=$(pwd)/index.html`).

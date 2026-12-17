@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>/* tema claro/escuro: aplica antes de pintar. Ver "Tema claro/escuro" no script principal. */(function(){var t=null;try{t=localStorage.getItem('crm_tema');}catch(e){}if(t!=='dark'&&t!=='light'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t);})();</script>
 <title>CRM CNA · Escolas, Empresas e Clientes</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CRM CNA">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -2428,6 +2437,9 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
   .psparam .psrow{grid-template-columns:minmax(110px,150px) 1fr 30px}
   .pipe{grid-template-columns:1fr;gap:8px}
 }
+/* ===== Faixa "sem internet" (PWA, 16/12/2026) ===== */
+.offbar{position:fixed;top:0;left:0;right:0;z-index:310;background:var(--warnBg);color:var(--warn);border-bottom:1px solid var(--warn);font:600 13px/1.3 var(--body);text-align:center;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;display:none}
+.offbar.on{display:block}
 </style>
 </head>
 <body>
@@ -2849,6 +2861,123 @@ function apiUnidade(path,opt){
   return path+(q<0?'?':'&')+'unidade=eq.'+encodeURIComponent(UNIDADE);
 }
 
+/* ===== Consulta sem internet (PWA, 16/12/2026) =====
+   Guarda a ultima resposta de cada LEITURA no IndexedDB e devolve essa copia
+   quando nao ha rede. So leitura: escrita sem rede falha e nada e' enfileirado.
+   Chave = sessao | unidade | caminho | corpo sem token. Apagado ao sair, com a
+   sessao expirada e depois de OFF_DIAS. Ver sw.js e qa/pwa.test.mjs. */
+const OFF_DB='crm_offline',OFF_DIAS=7,OFF_PREP_MIN=30,OFF_CONV_MSGS=20;
+const OFF_RPC={crm_sessao_escolher_unidade:1,crm_usuarios_unidade:1,crm_painel:1,crm_painel_equipe:1,
+  crm_relatorio_dia:1,crm_avisos_rede:1,crm_equipe_listar:1,parceiros_opcoes:1,crm_wa_painel:1,
+  crm_wa_conversas_listar:1,crm_wa_mensagens_listar:1,crm_wa_notas_listar:1,crm_wa_notas_pessoas:1,
+  crm_wa_nao_lidas:1,crm_wa_mencoes_pendentes:1,crm_wa_fila_listar:1};
+const OFF={db:null,de:null};
+function offDb(){
+  if(OFF.db)return OFF.db;
+  OFF.db=new Promise(function(ok,nok){
+    if(!window.indexedDB)return nok(new Error('sem_indexeddb'));
+    const r=indexedDB.open(OFF_DB,1);
+    r.onupgradeneeded=function(){r.result.createObjectStore('r',{keyPath:'k'});};
+    r.onsuccess=function(){ok(r.result);};
+    r.onerror=function(){nok(r.error);};
+  });
+  OFF.db.catch(function(){OFF.db=null;});
+  return OFF.db;
+}
+function offChave(path,opt){
+  if(!SESS||!SESS.id)return null;
+  const m=String(opt.method||'GET').toUpperCase();
+  let corpo='';
+  if(m!=='GET'){
+    const rp=/^\/rpc\/([a-z0-9_]+)/.exec(path);
+    if(m!=='POST'||!rp||!OFF_RPC[rp[1]])return null;
+    let b={};try{b=typeof opt.body==='string'?JSON.parse(opt.body||'{}'):(opt.body||{});}catch(e){return null;}
+    delete b.p_token;delete b.token;
+    corpo=JSON.stringify(Object.keys(b).sort().reduce(function(o,k){o[k]=b[k];return o;},{}));
+  }
+  return SESS.id+'|'+(UNIDADE||'-')+'|'+m+' '+path+' '+corpo;
+}
+async function offLer(k){
+  try{
+    const db=await offDb();
+    const v=await new Promise(function(ok){
+      const q=db.transaction('r').objectStore('r').get(k);
+      q.onsuccess=function(){ok(q.result||null);};q.onerror=function(){ok(null);};
+    });
+    if(!v||Date.now()-v.t>OFF_DIAS*864e5)return null;
+    return v;
+  }catch(e){return null;}
+}
+function offGravar(k,v){
+  offDb().then(function(db){
+    db.transaction('r','readwrite').objectStore('r').put({k:k,sid:SESS&&SESS.id,t:Date.now(),v:v});
+  }).catch(function(){});
+}
+function offLimpar(){
+  OFF.de=null;
+  return new Promise(function(ok){
+    const fim=function(){OFF.db=null;ok();};
+    const zera=function(){try{const r=indexedDB.deleteDatabase(OFF_DB);r.onsuccess=r.onerror=r.onblocked=fim;}catch(e){fim();}};
+    if(OFF.db)OFF.db.then(function(db){db.close();zera();}).catch(zera);else zera();
+  });
+}
+/* apaga copias velhas ou de outra sessao (computador compartilhado) */
+function offPodar(){
+  offDb().then(function(db){
+    const st=db.transaction('r','readwrite').objectStore('r');
+    st.openCursor().onsuccess=function(e){
+      const c=e.target.result;if(!c)return;
+      const v=c.value;
+      if(!SESS||v.sid!==SESS.id||Date.now()-v.t>OFF_DIAS*864e5)c.delete();
+      c.continue();
+    };
+  }).catch(function(){});
+}
+function offServir(v){
+  if(!OFF.de||v.t<OFF.de)OFF.de=v.t;
+  offFaixa();
+  return v.v==null?null:JSON.parse(JSON.stringify(v.v));
+}
+function offFaixa(){
+  let b=document.getElementById('offbar');
+  if(!b){b=document.createElement('div');b.id='offbar';b.className='offbar';b.setAttribute('role','status');document.body.appendChild(b);}
+  const off=navigator.onLine===false;
+  if(off){
+    const d=OFF.de?new Date(OFF.de):null;
+    const p=function(n){return String(n).padStart(2,'0');};
+    b.textContent='Sem internet. '+(d?'Consulta com dados de '+p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes())+'. ':'')+
+      'O que for salvo agora não chega ao sistema.';
+  }else OFF.de=null;
+  b.classList.toggle('on',off);
+}
+function offErro(){const e=new Error('Sem internet. Nada foi salvo.');e.code='sem_internet';return e;}
+/* preparo em segundo plano: so o que a pessoa pode ver, so online */
+async function offPreparar(){
+  if(navigator.onLine===false||document.hidden||!SESS||!UNIDADE)return;
+  const k='crmOffPrep',u=SESS.id+'|'+UNIDADE,ult=JSON.parse(safeGet(k)||'{}');
+  if(ult.u===u&&Date.now()-ult.t<OFF_PREP_MIN*6e4)return;
+  safeSet(k,JSON.stringify({u:u,t:Date.now()}));
+  const pausa=function(){return new Promise(function(r){setTimeout(r,250);});};
+  const tenta=async function(f){try{await f();}catch(e){}await pausa();};
+  if(tabLiberada('leads'))await tenta(function(){return fetchTodos('/'+CFG.leads.table+'?select=*&order=nome.asc');});
+  if(tabLiberada('turmas')){
+    await tenta(function(){return tSemMatCarrega(true);});
+    await tenta(function(){return api('/crm_turmas?select=*&ativa=eq.true&order=dias.asc,horario.asc,sala.asc');});
+  }
+  if(tabLiberada('calc'))['niveis','materiais','certificacoes'].forEach(function(t){
+    tenta(function(){return api('/crm_precos_'+t+'?select=*&ativo=eq.true&ano=eq.'+ANO_PRECOS+'&order=ordem.asc');});
+  });
+  if(tabLiberada('conversas')){
+    await tenta(function(){return waRpc('crm_wa_painel');});
+    let cs=[];
+    await tenta(async function(){cs=(await waRpc('crm_wa_conversas_listar',{p_conta_id:null,p_limite:500}))||[];});
+    for(const c of cs.slice(0,OFF_CONV_MSGS)){
+      if(navigator.onLine===false)break;
+      await tenta(function(){return waRpc('crm_wa_mensagens_listar',{p_conversa_id:c.id,p_limite:400});});
+    }
+  }
+}
+
 async function api(path,opt){
   opt=Object.assign({},opt||{});
   path=apiUnidade(path,opt);
@@ -2856,7 +2985,17 @@ async function api(path,opt){
     'apikey':KEY,'Authorization':'Bearer '+KEY,
     'Content-Type':'application/json','Prefer':'return=representation'
   },opt.headers||{});
-  const r=await fetch(SUPA+path,Object.assign({},opt,{headers:headers}));
+  const offK=offChave(path,opt);
+  if(navigator.onLine===false){
+    if(offK){const c=await offLer(offK);if(c)return offServir(c);}
+    throw offErro();
+  }
+  let r;
+  try{r=await fetch(SUPA+path,Object.assign({},opt,{headers:headers}));}
+  catch(e){
+    if(offK){const c=await offLer(offK);if(c)return offServir(c);}
+    throw e&&e.name==='TypeError'?offErro():e;
+  }
   if(!r.ok){
     const t=await r.text();
     const k=Object.keys(ERROS_UNIDADE).find(function(c){return String(t).indexOf(c)>-1;});
@@ -2866,7 +3005,9 @@ async function api(path,opt){
   /* qualquer escrita no funil derruba o cache dos relatorios */
   if(opt.method&&opt.method!=='GET'&&(path.indexOf('/crm_leads')===0||path.indexOf('/crm_interacoes')===0)&&typeof REL==='object')REL.ts=0;
   const t=await r.text();
-  return t?JSON.parse(t):null;
+  const out=t?JSON.parse(t):null;
+  if(offK)offGravar(offK,out);
+  return out;
 }
 /* Leitura de lista paginada (14/12/2026). O PostgREST corta em 1.000 linhas por resposta e corta calado:
    toda leitura de lista (crm_leads e filhas: crm_leads_interacoes, crm_leads_etapas, crm_tarefas...) passa
@@ -7973,7 +8114,7 @@ function sessSalvar(){if(SESS)safeSet('crmSessao',JSON.stringify(SESS));}
 function sessLer(){
   try{const s=JSON.parse(safeGet('crmSessao')||'null');return (s&&s.v===2&&s.token)?s:null;}catch(e){return null;}
 }
-function sessLimpar(){SESS=null;UNIDADE=null;safeDel('crmSessao');}
+function sessLimpar(){SESS=null;UNIDADE=null;safeDel('crmSessao');safeDel('crmOffPrep');offLimpar();}
 function multiUnidade(){return !!(SESS&&(SESS.unidades||[]).length>1);}
 function vinculoDe(v){return {papel:v.papel,admin:!!v.admin,consultor:!!v.consultor,permissoes:v.permissoes||{}};}
 
@@ -8680,6 +8821,12 @@ function isAdmin(){
    (localStorage 'crm_novidades_vista'). Ajuste pequeno: aviso:false, so
    aparece no historico. Texto para a equipe, sem termo tecnico. */
 var CRM_VERSOES=[
+  {v:'2026.12.16.2',data:'16/12/2026',aviso:true,itens:[
+    'O CRM pode ser instalado como aplicativo. No computador (Chrome ou Edge): clique no ícone de instalar no fim da barra de endereço. No iPhone: abra no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início. No Android: menu do Chrome › Instalar app.',
+    'Sem internet, o CRM continua abrindo para consulta: funil, conversas do WhatsApp (texto, sem fotos e áudios), turmas, preços e materiais, com os dados da última vez que você usou com internet. Uma faixa no topo avisa de quando são os dados.',
+    'Sem internet não dá para salvar nada: o sistema avisa e nada fica guardado para enviar depois. Anote e registre quando a conexão voltar.',
+    'Os dados guardados ficam só no seu aparelho e somem ao sair do CRM ou depois de 7 dias.'
+  ]},
   {v:'2026.12.16',data:'16/12/2026',aviso:true,itens:[
     'Conversas: contato compartilhado no WhatsApp vira um cartão com o número e dois botões, Conversar (abre a conversa com essa pessoa) e Criar lead (abre a ficha já preenchida e avisa se o número já é lead).',
     'Conversas: quando a pessoa edita a mensagem no WhatsApp e o texto novo não chega ao CRM, a mensagem mostra "editada · texto novo só no celular". Aquelas mensagens estranhas [secretEncryptedMessage] não aparecem mais.'
@@ -8771,7 +8918,7 @@ $('unidSwM').onclick=function(){closeDrawer();if(multiUnidade())mostrarEscolhaUn
 
 function sair(){
   sessLimpar();
-  location.reload();
+  offLimpar().then(function(){location.reload();});
 }
 $('logout').onclick=sair;
 /* ===== Tema claro/escuro (04/12/2026) =====
@@ -8814,7 +8961,12 @@ async function BOOT(){
       return;
     }
     showLogin();
-    $('lerr').textContent='Não foi possível conectar. Verifique a conexão e recarregue a página.';
+    if(navigator.onLine===false){
+      $('lerr').textContent='Sem internet e sem dados guardados neste aparelho. O CRM abre sozinho quando a conexão voltar.';
+      window.addEventListener('online',function(){location.reload();},{once:true});
+    }else{
+      $('lerr').textContent='Não foi possível conectar. Verifique a conexão e recarregue a página.';
+    }
   }
 }
 
@@ -13392,6 +13544,20 @@ function eqSenha(u){
 }
 
 BOOT();
+
+/* ===== PWA (16/12/2026): sw.js + consulta sem internet. Ver "Consulta sem internet". ===== */
+(function(){
+  var seguro=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
+  if(seguro&&'serviceWorker' in navigator){
+    window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});
+  }
+  window.addEventListener('offline',function(){offFaixa();});
+  window.addEventListener('online',function(){offFaixa();toast('Conexão de volta. Toque em ↻ para atualizar a tela.');});
+  offFaixa();
+  setTimeout(offPodar,3000);
+  setTimeout(offPreparar,8000);
+  setInterval(offPreparar,5*60000);
+})();
 
 /* ================= Turmas (mapa de turmas) ================= */
 var TURMAS=[], tFiltroDia='', tFiltroProf='', tBusca='', tSoVaga=false, tEdit=null, tSemestre='';
