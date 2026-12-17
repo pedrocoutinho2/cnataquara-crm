@@ -2447,7 +2447,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 
 <header>
   <button class="mbtn" id="menubtn" aria-label="Abrir menu">&#9776;</button>
-  <div class="brand"><span class="logoImg" role="img" aria-label="CNA"></span><span class="sub unidadeNome">CRM</span></div>
+  <div class="brand"><span class="logoImg" role="img" aria-label="CNA"></span><span class="sub unidadeNome">APP</span></div>
   <h1 class="ptitle" id="ptitle">Início</h1>
   <div class="hright">
     <button class="temaBtn" id="temaBtn" type="button" aria-pressed="false" title="Usar tema escuro" aria-label="Usar tema escuro"><svg class="ic-lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8Z"/></svg><svg class="ic-sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M5.4 18.6 7 17M17 7l1.6-1.6"/></svg></button>
@@ -2467,7 +2467,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 <div class="sideOv" id="sideOv"></div>
 <aside class="side" id="side">
   <div class="shead">
-    <span class="brandmark"><span class="logoImg" role="img" aria-label="CNA"></span><span class="ssub">CRM</span></span>
+    <span class="brandmark"><span class="logoImg" role="img" aria-label="CNA"></span><span class="ssub">APP</span></span>
     <button class="sclose" id="sclose" type="button" aria-label="Fechar menu">&#10005;</button>
   </div>
   <nav class="snav" id="snav">
@@ -2624,7 +2624,7 @@ tr.p1 .mthsem,.mthsem.p1{background:var(--white);color:var(--gray);border:1px so
 
 <div class="login" id="login">
   <div class="lbox">
-    <div class="lbrand"><span class="logoImg big" role="img" aria-label="CNA"></span><span class="sub unidadeNome">CRM</span></div>
+    <div class="lbrand"><span class="logoImg big" role="img" aria-label="CNA"></span><span class="sub unidadeNome">APP</span></div>
     <p class="lmsg" id="lmsg">Entre com o seu e-mail do CNA.</p>
     <div class="lform" id="lform">
       <input id="lmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="E-mail">
@@ -8148,7 +8148,7 @@ async function carregarCfgUnidade(){
 function aplicarNomeUnidade(){
   const n=UNIDINFO.nome;
   document.title='CRM CNA'+(n?' '+n:'')+' · Escolas, Empresas e Clientes';
-  document.querySelectorAll('.unidadeNome').forEach(function(el){el.textContent=n?'CRM · '+n:'CRM';});
+  document.querySelectorAll('.unidadeNome').forEach(function(el){el.textContent=n?'APP · '+n:'APP';});
 }
 
 function showLogin(){
@@ -8156,7 +8156,7 @@ function showLogin(){
   $('lform').classList.remove('off');$('lescolha').classList.add('off');
   $('lmsg').textContent='Entre com o seu e-mail do CNA.';
   $('pin').value='';$('lerr').textContent='';
-  document.querySelectorAll('.unidadeNome').forEach(function(el){el.textContent='CRM';});
+  document.querySelectorAll('.unidadeNome').forEach(function(el){el.textContent='APP';});
   const ult=safeGet('crmUltimoEmail')||'';
   $('lmail').value=ult;
   setTimeout(function(){(ult?$('pin'):$('lmail')).focus();},80);
