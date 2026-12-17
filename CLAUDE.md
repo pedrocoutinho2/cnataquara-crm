@@ -536,6 +536,7 @@ envia) e depois `waLeadDaConversa`: liga ao lead do mesmo `wa_chave` na unidade 
 interação no funil (não enfileira no CNA Box). Teste: `qa/nova-conversa.test.mjs`.
 
 | `crm-duet-mcp` | **false** | Claude Duet (conector MCP personalizado). Autentica pelo token na URL (`/functions/v1/crm-duet-mcp/<token>`), conferido por hash em `crm_duet_conexoes`; falha fechado (401). Ver "Claude Duet" |
+| `crm-notificacoes-enviar` | **false** | pg_net (trigger `z_notif_disparar`) e cron `crm_notif_rotina` (1/min). Sem entrada: só esvazia a fila de `crm_notificacoes` (push e WhatsApp). Ver "Notificações push" |
 | `box-prospect-sync` | **false** | front (`bxRodar`, gestão) e agendamento; checagem própria: token de sessão com nível total em `leads`, ou header `x-box-cron` = segredo `crm_box_cron` do Vault. Falha fechada (401). Simula por padrão; só envia com `enviar:true` |
 
 `wa-webhook` **não pode ser renomeada**: a URL está registrada na Meta Cloud
@@ -899,3 +900,40 @@ ou sessão do CRM com `pesquisa` total). Secret `PESQ_SALT` só em `supabase sec
 ### PWA e consulta sem internet (16/12/2026)
 
 **PWA e consulta sem internet (16/12/2026).** O `sw.js` serve a tela pela rede primeiro. O `api()` guarda cópia das leituras no IndexedDB `crm_offline` (pessoa + unidade, 7 dias, apagada ao sair) e devolve a cópia sem rede. Escrita sem rede falha, sem fila. RPC de leitura nova que deve funcionar offline entra em `OFF_RPC`. Path de leitura que muda (ex.: o `select` do funil) precisa mudar também em `offPreparar`. Patch: `qa/patch-pwa.py`. Teste: `qa/pwa.test.mjs` (`CRM_DIR=$(pwd)`; os outros testes de `qa/` usam `CRM_HTML=$(pwd)/index.html`).
+
+### Notificações push e guia de instalação (17/12/2026)
+
+Decisão do Pedro: **push é o canal principal; WhatsApp é reforço.** Tudo vale para as três unidades.
+
+- **Fila única** `crm_notificacoes`. Quem gera notificação só faz `insert` (tipo, título, corpo,
+  `usuario_id` ou `wa_destino`, lead/conversa). O trigger `a00_notif_rotear` decide o caminho pela regra do
+  tipo em `crm_notif_regras` (`unidade` null = padrão da rede; linha com unidade sobrescreve):
+  `ambos` (push e WhatsApp juntos, ex.: `dani_consultor`), `escalonado` (push; WhatsApp só se não for
+  reconhecido em `escala_min`, ex.: `duet_sugestao` 60), `push` (só push) e `whatsapp` (sem usuário no CRM,
+  ex.: `dani_secretaria`). Sem push ativo no aparelho da pessoa, o escalonado vai direto para o WhatsApp.
+- **Reconhecer** = clicar na notificação ou abrir o lead/conversa no APP (`crm_notif_ler`, chamada em
+  `openModal` de leads, `waAbrir` e no clique). Cancela o reforço (`wa_status = 'cancelada'`).
+- **Domingo** (horário de Brasília): WhatsApp fica `aguardando` até segunda 08:00; push sai normal.
+  **Teto**: 10 WhatsApps por destino por dia (`crm_configs.notif_wa_teto_dia` por unidade); `ambos` é isento.
+  Pendências do mesmo destino no mesmo ciclo viram uma mensagem só.
+- **Edge Function** `crm-notificacoes-enviar` v3 (`supabase/functions/crm-notificacoes-enviar/`): push
+  primeiro (`crm_notif_pegar_push`, `crm_notif_push_resultado`; 404/410 desativa a inscrição), depois
+  WhatsApp (`crm_notif_pegar`, `crm_notif_resultado`). Web Push implementado só com WebCrypto (`webpush.ts`).
+- **VAPID**: o par mora no Vault (`crm_push_vapid`), gerado pela própria função na primeira execução. A
+  privada nunca sai do servidor; o front lê só a pública (`crm_push_vapid_publica`). Trocar o par invalida
+  todas as inscrições: não apague o segredo.
+- **Aparelho**: `crm_push_inscricoes` (RLS sem policy; `crm_push_inscrever`/`crm_push_remover` com token).
+  Em todo acesso a inscrição do aparelho passa para quem está logado (`pushSincronizar`); `sair()` desativa
+  a do aparelho antes de limpar a sessão. `sw.js` trata `push` (notificação com som do sistema +
+  `postMessage` para a aba, que toca o `bipe`) e `notificationclick` (foca a janela ou abre `?notif=&u=`).
+- **Guia** `pwa_notificacoes_2026_12` (`#guiaov`, `guia*`; `crm_usuario_guias`, `crm_guia_*`): abre no acesso
+  até a pessoa marcar "Li e fiz" e concluir (6 passos: o que muda, instalar no computador, no celular,
+  ativar + teste com `crm_push_teste`, uso sem internet, confirmação). Concluído, reabre só no aparelho com
+  permissão ainda não respondida (adiar ali = 7 dias). Gestão (`rel_unidade`) vê quem fez
+  (`crm_guia_relatorio`). Reabre pelo botão "Notificações e instalação" na janela de Novidades.
+- Tipos previstos sem gerador ainda (fase 2): `wa_mensagem_carteira`, `retorno_vencido`,
+  `teste_nivel_lembrete`, `demanda_hoje`, `lead_novo`, `demanda_atualizada`, `social_aprovar`, `mural_novo`,
+  `matricula_fechada`, `fila_espera`, `indicacao_nova`, `desconto_aplicar`, `resumo_dia`.
+- SQL: `sql/20261217034024_*`, `sql/20261217034157_*`, `sql/20261217034802_*`, `sql/20261217034830_*`.
+  Patch: `qa/patch-push.py`. Teste: `qa/push.test.mjs` (`CRM_DIR=$(pwd)`, 10 casos; PushManager e
+  Notification simulados porque o headless não tem serviço de push).

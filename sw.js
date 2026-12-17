@@ -8,6 +8,10 @@
       segundo plano, para a casca abrir bonita sem internet.
    4. So a raiz e o index.html sao atendidos. /clube/ e outros caminhos passam
       direto para a rede.
+   5. Notificacoes push (17/12/2026): mostra com o som do sistema, avisa a aba
+      aberta (o APP toca o bipe proprio) e, no clique, foca a janela do APP ou
+      abre no lugar certo (?notif=<id>&u=<unidade>). O conteudo vem cifrado da
+      Edge Function crm-notificacoes-enviar; nada e' guardado aqui.
    Ao mudar a lista de arquivos, suba VERSAO para limpar o cache antigo. */
 const VERSAO = 'crm-pwa-v1';
 const CASCA = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-32.png'];
@@ -75,4 +79,43 @@ self.addEventListener('fetch', function (e) {
 /* O front manda 'pular' quando o usuario aceita a versao nova. */
 self.addEventListener('message', function (e) {
   if (e.data === 'pular') self.skipWaiting();
+});
+
+/* ===== Notificacoes push (17/12/2026) ===== */
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { titulo: 'APP CNA', corpo: e.data ? e.data.text() : '' }; }
+  e.waitUntil((async function () {
+    var cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    cs.forEach(function (c) { c.postMessage({ tipo: 'crm-push', dados: d }); });
+    await self.registration.showNotification(d.titulo || 'APP CNA', {
+      body: d.corpo || '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/favicon-32.png',
+      tag: d.tag || d.id || 'crm',
+      renotify: true,
+      requireInteraction: !!d.critico,
+      silent: false,
+      vibrate: [120, 70, 120],
+      timestamp: Date.now(),
+      data: { url: d.url || '/', id: d.id || null }
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil((async function () {
+    var cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
+        await c.focus();
+        c.postMessage({ tipo: 'crm-notif-click', url: url });
+        return;
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
 });
