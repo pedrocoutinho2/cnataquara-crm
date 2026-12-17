@@ -931,6 +931,8 @@ Decisão do Pedro: **push é o canal principal; WhatsApp é reforço.** Tudo val
   ativar + teste com `crm_push_teste`, uso sem internet, confirmação). Concluído, reabre só no aparelho com
   permissão ainda não respondida (adiar ali = 7 dias). Gestão (`rel_unidade`) vê quem fez
   (`crm_guia_relatorio`). Reabre pelo botão "Notificações e instalação" na janela de Novidades.
+  O passo 1 tem o bloco **"O que já avisa hoje"** (`guiaPassoNotif`), só com tipos que têm gerador: Dani, Duet e
+  teste. Tipo novo que ganhar gerador entra nesse bloco e nas Novidades no mesmo commit.
 - Tipos previstos sem gerador ainda (fase 2): `wa_mensagem_carteira`, `retorno_vencido`,
   `teste_nivel_lembrete`, `demanda_hoje`, `lead_novo`, `demanda_atualizada`, `social_aprovar`, `mural_novo`,
   `matricula_fechada`, `fila_espera`, `indicacao_nova`, `desconto_aplicar`, `resumo_dia`.
