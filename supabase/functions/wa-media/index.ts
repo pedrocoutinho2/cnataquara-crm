@@ -1,4 +1,4 @@
-// wa-media v3 · entrega mídia de mensagem do WhatsApp por URL assinada (1 h).
+// wa-media v4 · entrega mídia de mensagem do WhatsApp por URL assinada (1 h).
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md (W2). Dívida nº 3 fechada aqui:
 //   - exige o token de sessão do CRM (crm_wa_sessao, nível 1 em 'conversas'); a chave anon sozinha não lê mídia
 //   - mensagem só da unidade da sessão
@@ -9,6 +9,9 @@
 //   qualquer outro   → já está no bucket, só assina
 // v3 (30/11/2026): { figurinhas: true } devolve a biblioteca de figurinhas da REDE (RPC crm_wa_figurinhas_listar,
 //   que também sincroniza) com URL assinada de cada uma. Mesma exigência de sessão (nível 1 em Conversas).
+// v4 (17/12/2026): { curriculo_id } devolve o arquivo do banco de currículos. Acesso checado por crm_curriculo_arquivo
+//   (admin ou coordenação da unidade da sessão), não pelo nível de Conversas. Se o arquivo ainda está na Evolution,
+//   copia para o bucket e grava o caminho em crm_curriculos.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const db = createClient(
@@ -121,6 +124,41 @@ Deno.serve(async (req) => {
 
   let b: J;
   try { b = await req.json(); } catch { return json({ erro: 'json invalido' }, 400); }
+
+  if (b.curriculo_id !== undefined) {
+    if (typeof b.curriculo_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(b.curriculo_id)) return json({ erro: 'informe curriculo_id' }, 400);
+    if (typeof b.token !== 'string' || !/^[0-9a-f-]{36}$/i.test(b.token)) return json({ erro: 'sessao_invalida', detalhe: 'Sessão expirada. Entre de novo.' }, 401);
+    const { data: k, error: ek } = await db.rpc('crm_curriculo_arquivo', { p_token: b.token, p_id: b.curriculo_id });
+    if (ek) {
+      const m = ['sessao_invalida', 'unidade_nao_escolhida', 'sem_permissao', 'nao_encontrado'].find((x) => (ek.message ?? '').includes(x)) ?? 'sessao_invalida';
+      const st = m === 'sem_permissao' ? 403 : m === 'nao_encontrado' ? 404 : 401;
+      return json({ erro: m, detalhe: m === 'sem_permissao' ? 'Só admin e coordenação veem o banco de currículos.' : m === 'nao_encontrado' ? 'Currículo não encontrado nesta unidade.' : 'Sessão expirada. Entre de novo.' }, st);
+    }
+    try {
+      let path = (k?.arquivo_path ?? null) as string | null;
+      let mime = (k?.arquivo_mime ?? null) as string | null;
+      const remoto = (p: string | null) => !p || p.startsWith('evo:') || p.startsWith('meta:');
+      if (remoto(path) && k?.mensagem_id) {
+        const { data: msg } = await db.from('crm_wa_mensagens').select('id, conversa_id, unidade, midia_path, midia_mime, midia_nome')
+          .eq('id', k.mensagem_id).eq('unidade', k.unidade).maybeSingle();
+        if (msg?.midia_path) {
+          if (remoto(msg.midia_path)) {
+            const { data: conv } = await db.from('crm_wa_conversas').select('conta_id').eq('id', msg.conversa_id).single();
+            const { data: conta } = await db.from('crm_wa_contas').select('*').eq('id', conv!.conta_id).eq('unidade', k.unidade).maybeSingle();
+            if (!conta) return json({ erro: 'conta_de_outra_unidade' }, 404);
+            ({ path, mime } = await ingerir(msg, conta));
+          } else { path = msg.midia_path; mime = msg.midia_mime; }
+          await db.from('crm_curriculos').update({ arquivo_path: path, arquivo_mime: mime }).eq('id', k.id);
+        }
+      }
+      if (remoto(path)) return json({ erro: 'arquivo_indisponivel', detalhe: 'O arquivo deste currículo não está mais disponível.' }, 404);
+      const { data: assinada, error } = await db.storage.from(BUCKET).createSignedUrl(path!, EXPIRA);
+      if (error) throw error;
+      return json({ ok: true, url: assinada.signedUrl, mime, expira_em: EXPIRA });
+    } catch (e) {
+      return json({ erro: String((e as Error)?.message ?? e).slice(0, 300) }, 500);
+    }
+  }
 
   let s: J;
   try { s = await sessao(b.token, 1); } catch (e) {
