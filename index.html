@@ -12481,7 +12481,10 @@ function pcAnivTxt(c){
   if(!c||!c.nasc_dia||!c.nasc_mes)return '';
   return String(c.nasc_dia).padStart(2,'0')+'/'+String(c.nasc_mes).padStart(2,'0')+(c.nasc_ano?'/'+c.nasc_ano:'');
 }
-function pcPortalUrl(){return location.origin+'/clube/?u='+encodeURIComponent(UNIDADE);}
+/* Links públicos por unidade (clube) ficam em crm.cnataquara.com.br com ?u=<unidade>, qualquer que seja
+   o endereço em que o APP está aberto (app.<dominio da unidade> é só para a equipe; decisão 19/12/2026). */
+const URL_PUBLICA_REDE='https://crm.cnataquara.com.br';
+function pcPortalUrl(){return URL_PUBLICA_REDE+'/clube/?u='+encodeURIComponent(UNIDADE);}
 function pcLogoUrl(path){return path?SUPA_URL+'/storage/v1/object/public/parceiros-portal/'+String(path).split('/').map(encodeURIComponent).join('/'):'';}
 function pcTam(n){n=+n||0;return n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';}
 function pcQuando(d){
@@ -13941,7 +13944,7 @@ function guiaPassoPC(){
 function guiaPassoCel(){
   var h='<h3>Passo 2. Instalar o APP no celular</h3>';
   if(!apCelular()){
-    return h+'<p>Pegue o celular, abra <b>crm.cnataquara.com.br</b> e entre com o mesmo e-mail e senha. O guia aparece lá também e mostra o jeito certo para o seu celular.</p>'+
+    return h+'<p>Pegue o celular, abra <b>'+esc(location.host)+'</b> e entre com o mesmo e-mail e senha. O guia aparece lá também e mostra o jeito certo para o seu celular.</p>'+
       '<div class="gbloco"><h4>No iPhone</h4><p style="margin:0">Use o <b>Safari</b>. Nos outros navegadores do iPhone não dá para instalar.</p></div>'+
       gChk('instalou_celular','Já instalei o APP no celular');
   }
@@ -13951,7 +13954,7 @@ function guiaPassoCel(){
   }
   if(apIOS()){
     return h+'<ol>'+
-      '<li>Confira se este endereço está aberto no <b>Safari</b>. Se estiver em outro navegador, abra o Safari e entre em <b>crm.cnataquara.com.br</b>.</li>'+
+      '<li>Confira se este endereço está aberto no <b>Safari</b>. Se estiver em outro navegador, abra o Safari e entre em <b>'+esc(location.host)+'</b>.</li>'+
       '<li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima). Se não aparecer, toque em <b>···</b> primeiro.</li>'+
       '<li>Role e toque em <b>Adicionar à Tela de Início</b>, depois em <b>Adicionar</b>.</li>'+
       '<li>Feche o Safari e abra o <b>APP CNA</b> pelo ícone novo na tela de início. O guia continua de lá.</li>'+

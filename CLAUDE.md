@@ -585,6 +585,38 @@ mas essa tem motivo (a Meta chama de fora) e valida assinatura HMAC.
 Não corrigido: mexer nisso é mudança de comportamento em produção, decisão do
 Pedro.
 
+## Domínios por unidade (19/12/2026)
+
+O APP é o mesmo `index.html` servido em mais de um endereço:
+
+| Endereço | Unidade | Como chega |
+|---|---|---|
+| `crm.cnataquara.com.br` | taquara (e rede) | GitHub Pages direto (`CNAME`) |
+| `app.cnaqueimados.com.br` | queimados | Worker `cna-dominios` (Cloudflare, conta do Pedro) faz proxy para o Pages |
+| `app.cnajardimamerica.com.br` | jardim-america | mesmo Worker (pendente de ativação em 19/12) |
+
+Só `app.` vai para o sistema; raiz e `www` de cada domínio ficam como estão.
+`testedenivel.`, `escape.` e `pesquisa.` por unidade **não estão ligados**.
+
+- Endereço do próprio APP: sempre `location.origin` / `location.host`, nunca
+  `crm.cnataquara.com.br` fixo. Sessão, `localStorage`, IndexedDB, service
+  worker e inscrição de push são **por origem**: quem passa a usar `app.` entra
+  de novo, instala de novo e refaz o push naquele endereço.
+- Link público por unidade (clube, pesquisa, teste de nível): fica em
+  `*.cnataquara.com.br` com `?u=<unidade>` (`URL_PUBLICA_REDE` para o clube).
+- `sw.js`: o clique na notificação abre sempre no próprio endereço do APP
+  (o push de `crm-notificacoes-enviar` traz URL absoluta de crm.cnataquara).
+- `manifest.webmanifest`: `start_url`, `scope` e ícones são caminhos da raiz,
+  valem em qualquer domínio. Não ponha host neles.
+- CORS: só `_pesq/comum.ts` (`ORIGENS`) restringe origem; inclui os dois `app.`.
+  As demais funções usam `*`.
+- Google Agenda não usa OAuth no navegador (POST `text/plain` para o web app do
+  Apps Script com token): domínio novo não exige cadastro no Google Cloud.
+- Páginas públicas (testedenivel, escape, pesquisa) resolvem a unidade por
+  `?u=` válido > `dominio` da config `UNIDADES` que casa com
+  `location.hostname` > taquara. Sem `if` por hostname: unidade nova entra na
+  config com `dominio`.
+
 ## Deploy
 
 Nunca entregue arquivo para upload manual. Sempre via API do GitHub.

@@ -106,6 +106,9 @@ self.addEventListener('push', function (e) {
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var url = (e.notification.data && e.notification.data.url) || '/';
+  /* O push traz URL absoluta de crm.cnataquara.com.br; o APP também roda em
+     app.<dominio da unidade>. Abre sempre no próprio endereço do APP (sessão é por origem). */
+  try { var nu = new URL(url, self.location.origin); url = self.location.origin + nu.pathname + nu.search + nu.hash; } catch (_) { url = '/'; }
   e.waitUntil((async function () {
     var cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (var i = 0; i < cs.length; i++) {
