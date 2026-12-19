@@ -1,4 +1,4 @@
-// wa-evolution-webhook v9 · recebe eventos da Evolution API (WhatsApp não oficial, fase 1).
+// wa-evolution-webhook v11 · recebe eventos da Evolution API (WhatsApp não oficial, fase 1).
 // Decisões: 2026-10-03-whatsapp-api-nao-oficial-fase-1 (Evolution escolhida em 05/10/2026).
 // Spec: 10-cna/sistemas/whatsapp-multinumero.md
 //
@@ -43,6 +43,15 @@
 //   - edição cifrada: o WhatsApp passou a mandar edição como secretEncryptedMessage (secretEncType 2 =
 //     MESSAGE_EDIT) e a Evolution não decifra. Não vira mais bolha "[secretEncryptedMessage]": marca a
 //     mensagem original como editada + editada_sem_texto (o texto novo só aparece no celular).
+// v10 (17/12/2026): crm_wa_contas.cria_lead. Conta com false (número da secretaria) não cria lead automático;
+//   o vínculo com lead que já existe (mesmo wa_chave na unidade) continua.
+// v11 (18/12/2026): grupos (spec 10-cna/sistemas/whatsapp-secretaria-grupos.md).
+//   - só conta com crm_wa_contas.grupos = true; para as demais, evento de grupo continua descartado antes do banco;
+//   - só grupo em que o número é admin (crm_wa_grupos.sou_admin); mensagem vai para crm_wa_grupo_mensagens
+//     (fora da caixa de conversas: sem lead, Dani, rodízio, funil e sugestão de etapa);
+//   - confirmação de leitura de grupo (messages.update) é descartada antes do banco (1 aviso = 1 evento por membro);
+//   - groups.upsert / groups.update / group-participants.update mantêm nome, admin e participação;
+//   - conta com cria_lead = false também não dispara sugestão de etapa por IA.
 // o apikey que a Evolution manda no corpo nunca é gravado (o trigger do banco também remove).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -51,7 +60,7 @@ const db = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
 );
 
-type Conta = { id: string; unidade: string; token_ref: string | null; ativa: boolean };
+type Conta = { id: string; unidade: string; token_ref: string | null; ativa: boolean; cria_lead: boolean | null; grupos: boolean | null; numero_e164: string | null };
 // deno-lint-ignore no-explicit-any
 type J = Record<string, any>;
 
@@ -210,12 +219,14 @@ async function resolverConversa(conta: Conta, numero: string, nomePerfil: string
   }
   if (error) throw error;
   // v8: com a Dani ativa a ficha nasce na transferência (crm_dani_salvar_lead), já qualificada
-  if (!leadId && nova.dani_status !== 'ativa') await leadAutomatico(conta, nova.id as string, nova.atendente_id as string | null, numero, nomePerfil);
+  // v10: conta com cria_lead = false (ex.: secretaria) nunca cria lead aqui; vira lead só na transferência para o comercial
+  if (!leadId && nova.dani_status !== 'ativa' && conta.cria_lead !== false) await leadAutomatico(conta, nova.id as string, nova.atendente_id as string | null, numero, nomePerfil);
   return nova.id as string;
 }
 
 async function mensagem(conta: Conta, data: J): Promise<string | null> {
   const key = data?.key ?? {};
+  if (conta.grupos && String(key?.remoteJid ?? '').endsWith('@g.us')) return await mensagemGrupo(conta, data);
   const { numero, ignorar } = numeroDoJid(key, data);
   if (ignorar) return `ignorado:${ignorar}`;
   // reação, edição e exclusão acham a mensagem pelo id (não dependem do número)
@@ -252,7 +263,7 @@ async function mensagem(conta: Conta, data: J): Promise<string | null> {
   if (error && error.code !== '23505') throw error;
   // v7: mensagem com mais de 10 min (reenvio em rajada, reconexão) não dispara sugestão por IA
   const recente = Date.now() - new Date(ts(data?.messageTimestamp)).getTime() < 600000;
-  if (!error && recente && key?.id && (info.texto || !fromMe)) {
+  if (!error && recente && conta.cria_lead !== false && key?.id && (info.texto || !fromMe)) {
     // deno-lint-ignore no-explicit-any
     (globalThis as any).EdgeRuntime?.waitUntil?.(sugerirEtapa(conversaId, key.id));
   }
@@ -489,13 +500,131 @@ async function etiquetaAssociacao(conta: Conta, instancia: string, tk: string, d
   return 'etiqueta:' + String(res ?? '');
 }
 
+// ---- v11: grupos ---------------------------------------------------------------------------
+const GRUPOS = new Map<string, { g: { id: string; sou_admin: boolean } | null; ate: number }>();
+async function grupoDe(conta: Conta, jid: string): Promise<{ id: string; sou_admin: boolean } | null> {
+  const k = conta.id + '|' + jid;
+  const c = GRUPOS.get(k);
+  if (c && c.ate > Date.now()) return c.g;
+  const { data } = await db.from('crm_wa_grupos').select('id, sou_admin, ativo').eq('conta_id', conta.id).eq('jid', jid).maybeSingle();
+  const g = data && data.ativo ? { id: data.id as string, sou_admin: !!data.sou_admin } : null;
+  GRUPOS.set(k, { g, ate: Date.now() + 60000 });
+  return g;
+}
+function digitos(x: unknown): string { return String(x ?? '').split('@')[0].replace(/\D/g, ''); }
+function souEu(conta: Conta, ids: unknown[]): boolean {
+  const eu = digitos(conta.numero_e164).slice(-8);
+  return eu.length === 8 && ids.some((i) => digitos(i).endsWith(eu));
+}
+
+async function mensagemGrupo(conta: Conta, data: J): Promise<string | null> {
+  const key = data?.key ?? {};
+  const jid = String(key.remoteJid);
+  const g = await grupoDe(conta, jid);
+  if (!g || !g.sou_admin) return 'ignorado:grupo_fora';
+  const bruto: J = data?.message ?? {};
+  if (bruto.reactionMessage) return 'ignorado:grupo_reacao';
+  const proto = bruto.protocolMessage ?? bruto.editedMessage?.message?.protocolMessage;
+  if (proto) {
+    const alvoId = proto?.key?.id;
+    if (!alvoId) return 'ignorado:grupo_protocolo';
+    const tipo = String(proto?.type ?? '');
+    if (tipo === '0' || tipo === 'REVOKE') {
+      await db.from('crm_wa_grupo_mensagens').update({ apagada: true }).eq('grupo_id', g.id).eq('wa_message_id', alvoId);
+      return null;
+    }
+    const novo = textoEditado(proto?.editedMessage);
+    if (novo == null) return 'ignorado:grupo_protocolo';
+    await db.from('crm_wa_grupo_mensagens').update({ texto: novo, editada: true }).eq('grupo_id', g.id).eq('wa_message_id', alvoId);
+    return null;
+  }
+  if (bruto.secretEncryptedMessage) {
+    const s = bruto.secretEncryptedMessage;
+    if (String(s?.secretEncType ?? '') === '2' || s?.secretEncType === 'MESSAGE_EDIT')
+      await db.from('crm_wa_grupo_mensagens').update({ editada: true }).eq('grupo_id', g.id).eq('wa_message_id', s?.targetMessageKey?.id ?? '-');
+    return 'grupo_edicao_cifrada';
+  }
+  const info = extrair(bruto);
+  if (!info) return 'ignorado:sem_conteudo';
+  const fromMe = key?.fromMe === true;
+  const part = String(key?.participantAlt ?? key?.participant ?? data?.participant ?? '');
+  const autorNumero = part.endsWith('@s.whatsapp.net') ? digitos(part) : null;
+  const quando = ts(data?.messageTimestamp);
+  const { error } = await db.from('crm_wa_grupo_mensagens').insert({
+    grupo_id: g.id, unidade: conta.unidade, wa_message_id: key?.id ?? null,
+    direcao: fromMe ? 'saida' : 'entrada', autor_numero: autorNumero,
+    autor_nome: fromMe ? null : (data?.pushName ?? null),
+    tipo: info.tipo, texto: info.texto,
+    midia_path: info.midia && key?.id ? `evo:${key.id}` : null, midia_mime: info.mime, midia_nome: info.nome,
+    responde_a: info.contexto, status: fromMe ? 'enviado' : 'entregue', wa_timestamp: quando,
+  });
+  if (error && error.code !== '23505') throw error;
+  if (error) return 'grupo_eco';
+  const previa = (info.texto ?? `[${info.tipo}]`).slice(0, 120);
+  const upd: J = { ultima_mensagem_em: quando, ultima_previa: previa, atualizado_em: new Date().toISOString() };
+  if (!fromMe) {
+    const { data: cur } = await db.from('crm_wa_grupos').select('nao_lidas').eq('id', g.id).maybeSingle();
+    upd.nao_lidas = Number(cur?.nao_lidas ?? 0) + 1;
+  }
+  await db.from('crm_wa_grupos').update(upd).eq('id', g.id);
+  return null;
+}
+
+// metadados do grupo: nome, descrição, quem fala, se o número é admin, participação
+async function grupoMeta(conta: Conta, evento: string, itens: J[]): Promise<string> {
+  let n = 0;
+  for (const d of itens) {
+    const jid = String(d?.id ?? d?.groupJid ?? '');
+    if (!jid.endsWith('@g.us')) continue;
+    GRUPOS.delete(conta.id + '|' + jid);
+    const agora = new Date().toISOString();
+    if (evento === 'group-participants.update') {
+      const parts: unknown[] = (Array.isArray(d?.participants) ? d.participants : []).map((p: unknown) =>
+        typeof p === 'object' && p ? ((p as J).phoneNumber ?? (p as J).id ?? (p as J).jid) : p);
+      if (!souEu(conta, parts)) continue;
+      const acao = String(d?.action ?? '');
+      const mud: J = { atualizado_em: agora };
+      if (acao === 'promote') mud.sou_admin = true;
+      else if (acao === 'demote') mud.sou_admin = false;
+      else if (acao === 'remove') { mud.sou_admin = false; mud.ativo = false; }
+      else if (acao === 'add') mud.ativo = true;
+      else continue;
+      await db.from('crm_wa_grupos').upsert({ conta_id: conta.id, unidade: conta.unidade, jid, ...mud }, { onConflict: 'conta_id,jid' });
+      n++;
+      continue;
+    }
+    const linha: J = { conta_id: conta.id, unidade: conta.unidade, jid, atualizado_em: agora, ativo: true };
+    if (d?.subject != null) linha.nome = d.subject;
+    if (d?.desc != null) linha.descricao = d.desc;
+    if (d?.announce != null) linha.so_admins_falam = !!d.announce;
+    if (d?.size != null) linha.participantes = Number(d.size);
+    if (Array.isArray(d?.participants) && d.participants.length) {
+      const eu = d.participants.find((p: J) => souEu(conta, [p?.phoneNumber, p?.id, p?.jid]));
+      linha.sou_admin = !!eu && (eu.admin === 'admin' || eu.admin === 'superadmin');
+      if (d?.size == null) linha.participantes = d.participants.length;
+    }
+    await db.from('crm_wa_grupos').upsert(linha, { onConflict: 'conta_id,jid' });
+    n++;
+  }
+  return `grupos:${n}`;
+}
+
+const EVENTOS_GRUPO = new Set(['groups.upsert', 'groups.update', 'group-participants.update']);
+// true quando o evento só fala de grupo (mensagem de @g.us ou metadado de grupo)
+function soGrupo(evento: string, data: unknown): boolean {
+  if (EVENTOS_GRUPO.has(evento)) return true;
+  const itens = (Array.isArray(data) ? data : [data]).filter((x) => x && typeof x === 'object') as J[];
+  if (!itens.length || !evento.startsWith('messages.')) return false;
+  return itens.every((d) => String(d?.key?.remoteJid ?? d?.remoteJid ?? '').endsWith('@g.us'));
+}
+
 // cache da conta por instância (60s). Evita 1 SELECT por evento numa rajada.
 const CONTAS = new Map<string, { conta: Conta | null; ate: number }>();
 async function contaDa(instancia: string): Promise<Conta | null> {
   const c = CONTAS.get(instancia);
   if (c && c.ate > Date.now()) return c.conta;
   const { data, error } = await db.from('crm_wa_contas')
-    .select('id, unidade, token_ref, ativa')
+    .select('id, unidade, token_ref, ativa, cria_lead, grupos, numero_e164')
     .eq('provider', 'evolution').eq('evolution_instancia', instancia).maybeSingle<Conta>();
   if (error) throw error;
   CONTAS.set(instancia, { conta: data ?? null, ate: Date.now() + 60000 });
@@ -526,10 +655,15 @@ Deno.serve(async (req) => {
   delete body.apikey;
 
   const instancia = typeof body.instance === 'string' ? body.instance : '';
-  if (soIgnorados(String(body.event ?? ''), body.data)) return new Response('ok', { status: 200 });
+  const ev0 = String(body.event ?? '');
+  // v11: evento só de grupo entra apenas para conta com grupos; recibo de leitura de grupo nunca entra
+  const deGrupo = soGrupo(ev0, body.data);
+  if (deGrupo && ev0 === 'messages.update') return new Response('ok', { status: 200 });
+  if (!deGrupo && soIgnorados(ev0, body.data)) return new Response('ok', { status: 200 });
   let conta: Conta | null;
   try { conta = await contaDa(instancia); }
   catch { return new Response('indisponivel', { status: 503 }); }
+  if (deGrupo && !conta?.grupos) return new Response('ok', { status: 200 });
 
   // autenticação: header x-cna-token igual ao secret da conta. Sem conta, sem secret ou
   // header errado: 401 sem gravar nada (a Evolution não reenvia 401).
@@ -579,6 +713,8 @@ Deno.serve(async (req) => {
       const notas: string[] = [];
       for (const d of itens) notas.push(await etiquetaAssociacao(conta, instancia, segredo, d));
       nota = notas.join(',');
+    } else if (EVENTOS_GRUPO.has(evento)) {
+      nota = conta.grupos ? await grupoMeta(conta, evento, Array.isArray(body.data) ? body.data : [body.data]) : 'ignorado:grupo';
     } else if (evento === 'messages.update') {
       const itens = Array.isArray(body.data) ? body.data : [body.data];
       for (const d of itens) await atualizacao(d);
