@@ -939,3 +939,9 @@ Decisão do Pedro: **push é o canal principal; WhatsApp é reforço.** Tudo val
 - SQL: `sql/20261217034024_*`, `sql/20261217034157_*`, `sql/20261217034802_*`, `sql/20261217034830_*`.
   Patch: `qa/patch-push.py`. Teste: `qa/push.test.mjs` (`CRM_DIR=$(pwd)`, 10 casos; PushManager e
   Notification simulados porque o headless não tem serviço de push).
+- **Guia de notificações obrigatório (18/12/2026).** `guiaCompleto()` = `concluido_em` + push computador e
+  celular + `teste_recebido`. Sem fechar enquanto `GUIA.obrig`; saída só por "Sair da conta". Reconfere ao
+  trazer a aba para frente e a cada 10 min; offline não abre. Aparelho novo de quem já está completo segue no
+  modo "Agora não". Exceção explícita do Pedro à regra "o sistema cobra, não bloqueia".
+  `crm_guia_concluir` no banco exige o mesmo (`sql/PENDENTE_guia_obrigatorio.sql`, aplicar depois do front).
+  Patch `qa/patch-guia-obrigatorio.py`, teste `qa/guia-obrigatorio.test.mjs`.

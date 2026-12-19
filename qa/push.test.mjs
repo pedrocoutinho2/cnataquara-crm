@@ -96,7 +96,7 @@ test('guia abre no acesso enquanto não concluído e vem antes das novidades', a
 });
 
 test('passo a passo: marca leitura, exige "li e fiz" e conclui', async () => {
-  const { ctx, page, chamadas, estado } = await abrir();
+  const { ctx, page, chamadas, estado } = await abrir({ st: { push_computador: 1, push_celular: 1, etapas: { teste_recebido: { feito: true } } } });
   await page.evaluate(() => { try { localStorage.removeItem('crm_guia_passo'); } catch (e) {} return guiaAuto(); });
   for (let i = 0; i < 5; i++) await page.click('#guiaprox');
   assert.match(await page.textContent('#guiasub'), /Passo 6 de 6/);
@@ -113,12 +113,12 @@ test('passo a passo: marca leitura, exige "li e fiz" e conclui', async () => {
   await ctx.close();
 });
 
-test('fazer depois adia no servidor e fecha', async () => {
+test('guia obrigatório (18/12): fazer depois não fecha nem adia', async () => {
   const { ctx, page, chamadas } = await abrir();
   await page.evaluate(() => guiaAuto());
-  await page.click('#guiadepois');
-  await page.waitForFunction(() => !document.getElementById('guiaov').classList.contains('open'));
-  assert.equal(rpc(chamadas, 'crm_guia_adiar').length, 1);
+  await page.evaluate(() => guiaDepois());
+  assert.equal(await page.evaluate(() => document.getElementById('guiaov').classList.contains('open')), true);
+  assert.equal(rpc(chamadas, 'crm_guia_adiar').length, 0);
   await ctx.close();
 });
 
@@ -156,10 +156,11 @@ test('celular Android: instalar e ativar falam do celular', async () => {
 });
 
 test('guia concluído não abre de novo; aparelho sem notificação abre só o passo de ativar', async () => {
-  const a = await abrir({ st: { concluido_em: '2026-12-17T10:00:00Z' }, perm: 'granted' });
+  const OK = { concluido_em: '2026-12-17T10:00:00Z', push_computador: 1, push_celular: 1, etapas: { teste_recebido: { feito: true }, li_e_fiz: { feito: true } } };
+  const a = await abrir({ st: OK, perm: 'granted' });
   assert.equal(await a.page.evaluate(() => guiaAuto()), false);
   await a.ctx.close();
-  const b = await abrir({ st: { concluido_em: '2026-12-17T10:00:00Z' }, perm: 'default' });
+  const b = await abrir({ st: JSON.parse(JSON.stringify(OK)), perm: 'default' });
   assert.equal(await b.page.evaluate(() => { localStorage.removeItem('crm_guia_aparelho_adiado'); return guiaAuto(); }), true);
   assert.match(await b.page.textContent('#guiatit'), /neste aparelho/);
   await b.page.click('#guiadepois');

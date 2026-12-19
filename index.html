@@ -8912,6 +8912,9 @@ function isAdmin(){
    (localStorage 'crm_novidades_vista'). Ajuste pequeno: aviso:false, so
    aparece no historico. Texto para a equipe, sem termo tecnico. */
 var CRM_VERSOES=[
+  {v:'2026.12.18',data:'18/12/2026',aviso:true,itens:[
+    'A partir de hoje o APP só libera depois do passo a passo de notificações no computador e no celular.'
+  ]},
   {v:'2026.12.17.2',data:'17/12/2026',aviso:false,itens:[
     'Os avisos do APP agora chegam como notificação no computador e no celular, com som, mesmo com o APP fechado.',
     'O WhatsApp virou reforço: se a notificação não for aberta a tempo, o mesmo aviso chega no seu WhatsApp. Abriu a notificação ou o item no APP, o reforço é cancelado. Aos domingos o reforço fica para segunda de manhã.',
@@ -13653,7 +13656,7 @@ function eqSenha(u){
    so no aparelho que ainda nao ativou as notificacoes (adiado aqui = 7 dias sem perguntar).
    Patch: qa/patch-push.py. Teste: qa/push.test.mjs. */
 var GUIA_ID='pwa_notificacoes_2026_12';
-var GUIA={st:null,passo:0,passos:[],modoAparelho:false,instEvt:null,aberto:false,sub:null,testeEm:0,rel:null,ocupado:false};
+var GUIA={st:null,passo:0,passos:[],modoAparelho:false,instEvt:null,aberto:false,sub:null,testeEm:0,rel:null,ocupado:false,obrig:false,autoOk:false};
 var VAPIDPUB=null;
 
 function apIOS(){var u=navigator.userAgent||'';return /iPhone|iPad|iPod/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);}
@@ -13770,6 +13773,16 @@ if('serviceWorker' in navigator){
 
 /* ---------- Guia ---------- */
 function guiaFeito(k){var e=GUIA.st&&GUIA.st.etapas&&GUIA.st.etapas[k];return !!(e&&e.feito);}
+/* Guia obrigatório (18/12/2026): só libera o APP com notificação ativa no computador E no celular,
+   teste recebido e confirmação. Patch: qa/patch-guia-obrigatorio.py. Teste: qa/guia-obrigatorio.test.mjs. */
+function guiaFaltas(){
+  var st=GUIA.st||{},f=[];
+  if(!((st.push_computador||0)>0))f.push('ativar as notificações no computador');
+  if(!((st.push_celular||0)>0))f.push('ativar as notificações no celular');
+  if(!guiaFeito('teste_recebido'))f.push('receber a notificação de teste');
+  return f;
+}
+function guiaCompleto(){return !!(GUIA.st&&GUIA.st.concluido_em)&&guiaFaltas().length===0;}
 function guiaAparelhoAtivo(){return pushPermissao()==='granted'&&!!GUIA.sub;}
 function guiaAdiadoAqui(){var t=0;try{t=+localStorage.getItem('crm_guia_aparelho_adiado')||0;}catch(e){}return Date.now()-t<7*86400000;}
 async function guiaCarregar(){
@@ -13789,12 +13802,14 @@ async function guiaAuto(){
   if(!sessTok()||navigator.onLine===false)return false;
   try{await guiaCarregar();}catch(e){return false;}
   await pushSincronizar();
-  if(!GUIA.st.concluido_em){guiaAbrir(false);return true;}
+  GUIA.autoOk=true;
+  if(!guiaCompleto()){guiaAbrir(false);return true;}
   if(pushSuportado()&&pushPermissao()==='default'&&!guiaAdiadoAqui()){guiaAbrir(true);return true;}
   return false;
 }
 function guiaAbrir(modoAparelho){
   GUIA.modoAparelho=!!modoAparelho;
+  GUIA.obrig=!GUIA.modoAparelho&&!guiaCompleto();
   GUIA.passos=GUIA.modoAparelho?['ativar']:['notif','pc','cel','ativar','offline','fim'];
   var salvo=0;try{salvo=+localStorage.getItem('crm_guia_passo')||0;}catch(e){}
   GUIA.passo=GUIA.modoAparelho?0:Math.min(Math.max(0,salvo),GUIA.passos.length-1);
@@ -13810,6 +13825,7 @@ function guiaFechar(){
   setTimeout(novidadesAuto,300);
 }
 async function guiaDepois(){
+  if(GUIA.obrig){toast('Conclua o passo a passo para usar o APP.');return;}
   if(GUIA.modoAparelho){try{localStorage.setItem('crm_guia_aparelho_adiado',String(Date.now()));}catch(e){}}
   else if(!(GUIA.st&&GUIA.st.concluido_em)){try{await api('/rpc/crm_guia_adiar',{method:'POST',body:JSON.stringify({p_token:sessTok(),p_guia:GUIA_ID})});}catch(e){}}
   guiaFechar();
@@ -13827,9 +13843,17 @@ function guiaIr(d){
 async function guiaConcluir(){
   if(GUIA.modoAparelho){guiaFechar();return;}
   if(!guiaFeito('li_e_fiz')){toast('Marque a confirmação para concluir.');return;}
+  var falta=guiaFaltas();
+  if(falta.length){toast('Para liberar o APP, falta '+falta[0]+'.');return;}
   try{
     GUIA.st=await api('/rpc/crm_guia_concluir',{method:'POST',body:JSON.stringify({p_token:sessTok(),p_guia:GUIA_ID})});
-  }catch(e){toast('Não foi possível concluir agora. Verifique a internet.');return;}
+  }catch(e){
+    var m=String(e&&e.message||'');
+    if(m.indexOf('falta_')>-1){try{await guiaCarregar();}catch(x){}guiaRender();toast('Ainda falta um passo. Confira a lista.');}
+    else toast('Não foi possível concluir agora. Verifique a internet.');
+    return;
+  }
+  GUIA.obrig=false;
   try{localStorage.removeItem('crm_guia_passo');}catch(e){}
   guiaFechar();
   toast('Tudo certo. Obrigado!');
@@ -13860,7 +13884,7 @@ function guiaPassoNotif(){
 function guiaPassoPC(){
   var h='<h3>Passo 1. Instalar o APP no computador</h3>';
   if(apCelular()){
-    return h+'<p>Este passo é feito no computador do trabalho. Se já fez lá, marque abaixo. Se não usa computador no trabalho, pode seguir.</p>'+
+    return h+'<p>Este passo é feito no computador do trabalho. Se já fez lá, marque abaixo.'+(GUIA.obrig?' Para liberar o APP, o computador também precisa estar com as notificações ativas.':' Se não usa computador no trabalho, pode seguir.')+'</p>'+
       gChk('instalou_computador','Já instalei o APP no computador');
   }
   if(apInstalado()){
@@ -13968,7 +13992,10 @@ function guiaPassoFim(){
   var falta=itens.filter(function(x){return !x[1];}).length;
   var h='<h3>Pronto. Confira e confirme</h3><div class="gbloco">'+
     itens.map(function(x){return '<div class="glin"><span>'+x[0]+'</span>'+gChip(x[1])+'</div>';}).join('')+'</div>';
-  if(falta)h+='<p class="gdica">Ficou algum passo pendente? Pode voltar agora ou concluir e fazer depois pelo botão <b>Notificações e instalação</b>, na janela de Novidades (clique na versão no rodapé do menu).</p>';
+  var faltaObrig=GUIA.obrig?guiaFaltas():[];
+  if(faltaObrig.length)h+='<div class="gbloco"><h4>Para liberar o APP, falta</h4><ul style="margin-bottom:0">'+faltaObrig.map(function(x){return '<li>'+x.charAt(0).toUpperCase()+x.slice(1)+'</li>';}).join('')+'</ul>'+
+    '<p class="gdica" style="margin:8px 0 0">Volte ao passo 3 neste aparelho. No outro aparelho, abra o APP e o guia mostra o que fazer lá. Se não conseguir, peça ajuda à coordenação.</p></div>';
+  else if(falta&&!GUIA.obrig)h+='<p class="gdica">Ficou algum passo pendente? Pode voltar agora ou concluir e fazer depois pelo botão <b>Notificações e instalação</b>, na janela de Novidades (clique na versão no rodapé do menu).</p>';
   h+=gChk('li_e_fiz','<b>Li as explicações e fiz o passo a passo</b> nos aparelhos que uso no trabalho.');
   if(podeVer('rel_unidade')){
     h+='<div class="gacao"><button class="btn" id="grel">'+(GUIA.rel?'Esconder quem já fez':'Ver quem da unidade já fez')+'</button></div>';
@@ -13986,10 +14013,11 @@ function guiaRender(){
   $('guiasub').textContent=GUIA.modoAparelho?'':('Passo '+(GUIA.passo+1)+' de '+GUIA.passos.length);
   $('guiabody').innerHTML=(GUIA.passos.length>1?'<div class="gpassos">'+GUIA.passos.map(function(_,i){return '<i'+(i<=GUIA.passo?' class="on"':'')+'></i>';}).join('')+'</div>':'')+corpo;
   $('guiavolta').style.display=GUIA.passo>0?'':'none';
-  $('guiadepois').textContent=GUIA.modoAparelho?'Agora não':'Fazer depois';
+  $('guiadepois').textContent=GUIA.modoAparelho?'Agora não':GUIA.obrig?'Sair da conta':'Fazer depois';
+  $('guiax').style.display=GUIA.obrig?'none':'';
   var bp=$('guiaprox');
   bp.textContent=ult?'Concluir':'Próximo';
-  bp.disabled=ult&&!GUIA.modoAparelho&&!guiaFeito('li_e_fiz');
+  bp.disabled=ult&&!GUIA.modoAparelho&&(!guiaFeito('li_e_fiz')||(GUIA.obrig&&guiaFaltas().length>0));
   $('guiabody').querySelectorAll('[data-getapa]').forEach(function(c){c.onchange=function(){guiaMarcar(c.dataset.getapa,c.checked);};});
   var bi=$('ginstalar');
   if(bi)bi.onclick=async function(){
@@ -14028,7 +14056,7 @@ function guiaRender(){
 }
 $('guiaprox').onclick=function(){if(GUIA.passo===GUIA.passos.length-1)guiaConcluir();else guiaIr(1);};
 $('guiavolta').onclick=function(){guiaIr(-1);};
-$('guiadepois').onclick=guiaDepois;
+$('guiadepois').onclick=function(){if(GUIA.obrig&&!GUIA.modoAparelho){sair();return;}guiaDepois();};
 $('guiax').onclick=guiaDepois;
 $('novguia').onclick=async function(){
   fecharNovidades();
@@ -14039,7 +14067,13 @@ $('novguia').onclick=async function(){
 };
 document.addEventListener('visibilitychange',function(){
   if(!document.hidden&&GUIA.aberto&&sessTok())guiaCarregar().then(guiaRender).catch(function(){});
+  if(!document.hidden)guiaReconferir();
 });
+function guiaReconferir(){
+  if(!GUIA.autoOk||GUIA.aberto||!sessTok()||navigator.onLine===false||document.hidden)return;
+  guiaCarregar().then(function(){if(!GUIA.aberto&&!guiaCompleto())guiaAbrir(false);}).catch(function(){});
+}
+setInterval(guiaReconferir,600000);
 
 BOOT();
 
