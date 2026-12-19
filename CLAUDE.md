@@ -539,6 +539,28 @@ envia) e depois `waLeadDaConversa`: liga ao lead do mesmo `wa_chave` na unidade 
 `nome_auto` quando não digitaram nome). O atalho do botão WhatsApp do lead usa o mesmo modal. Não registra
 interação no funil (não enfileira no CNA Box). Teste: `qa/nova-conversa.test.mjs`.
 
+**WhatsApp da secretaria e grupos de turma (18/12/2026 no banco, 19/12/2026 no front):** vale para a rede, nada
+por nome de unidade. `crm_wa_contas.cria_lead` (false = número fora do funil, ex.: secretaria) e `grupos` (true =
+a conta recebe grupos). SQL: `20261217160137_wa_contas_cria_lead`, `20261218142058_wa_grupos_estrutura`,
+`20261218142613_wa_secretaria_grupos_regras`.
+- **Fora do funil** (`waForaFunil(c)` = conta da conversa com `cria_lead === false`): sem "Criar lead" e sem
+  sugestão de etapa; botão "Transferir para o comercial" (`waTransfComercial`, modal nome + observação) →
+  `crm_wa_transferir_comercial(p_conversa,p_nome,p_nota)`, que cria ou usa o lead e manda a conversa pelo número
+  principal para o consultor. **Depende de `crm_wa_painel` devolver `cria_lead` e `grupos` nas contas**: em
+  19/12/2026 não devolve (`sql/PENDENTE_wa_painel_cria_lead_grupos.sql`); sem isso o front age como antes.
+- **Aba Grupos** na tela de Conversas (`GR`, prefixo `gr*`), módulo `wa_grupos` (secretaria editar; demais
+  papéis nenhum; exceção individual em `crm_usuario_unidades.permissoes`). Aparece com nível ≥ ver e
+  (algum grupo listado ou conta com `grupos`). `crm_wa_grupos_listar`, `crm_wa_grupo_mensagens(p_grupo,p_antes,
+  p_limite)` (abrir zera não lidas; "Carregar anteriores" por `wa_timestamp`), envio pela Edge Function
+  `wa-grupo-enviar` (texto ou `acao:'midia'` até 16 MB, `assinar:false` = "Enviar sem meu nome"). Sem realtime:
+  polling de 10 s só com a aba visível. Mídia recebida só mostra tipo, legenda e nome (v1). Grupo nunca mostra
+  lead, etapa, Dani, rodízio ou transferência. `wa_grupos` ainda não está em `crm_modulos`: o front completa
+  pela lista `MODULOS_FRONT` (sai quando a linha entrar no banco).
+- Delegado (Raphaela → Natanny) já vê as conversas da titular por `crm_wa_atende_por`; nada novo no front.
+Patch: `qa/patch-wa-grupos.py`. Teste: `qa/wa-grupos.test.mjs` (13 casos).
+
+| `wa-grupo-enviar` | true | front (aba Grupos); token de sessão no corpo, módulo `wa_grupos` editar |
+| `wa-evolution-admin` | **false** | operação (Project CNA Sistemas); header `x-cna-chave` conferido em `crm_admin_chaves`; falha fechado |
 | `crm-duet-mcp` | **false** | Claude Duet (conector MCP personalizado). Autentica pelo token na URL (`/functions/v1/crm-duet-mcp/<token>`), conferido por hash em `crm_duet_conexoes`; falha fechado (401). Ver "Claude Duet" |
 | `crm-notificacoes-enviar` | **false** | pg_net (trigger `z_notif_disparar`) e cron `crm_notif_rotina` (1/min). Sem entrada: só esvazia a fila de `crm_notificacoes` (push e WhatsApp). Ver "Notificações push" |
 | `box-prospect-sync` | **false** | front (`bxRodar`, gestão) e agendamento; checagem própria: token de sessão com nível total em `leads`, ou header `x-box-cron` = segredo `crm_box_cron` do Vault. Falha fechada (401). Simula por padrão; só envia com `enviar:true` |
