@@ -4171,7 +4171,7 @@ function openModal(id){
     inpId.addEventListener('change',function(){syncResp();syncFaixa();});
   }
   const selCur=form.querySelector('[data-k=curso]');
-  if(selCur)selCur.addEventListener('change',function(){syncFaixa();syncNivel();});
+  if(selCur)selCur.addEventListener('change',function(){syncFaixa();syncNivel();syncTurmaCurso();});
   const inpRL=form.querySelector('[data-k=responsavel_legal]');
   if(inpRL)inpRL.addEventListener('input',function(){syncResp(true);});
   const inpAl=form.querySelector('[data-k=nome_aluno]');
@@ -4183,7 +4183,7 @@ function openModal(id){
   /* o responsavel "e' o proprio prospect" acompanha o nome de cima */
   const inpNome=form.querySelector('[data-k=nome]');
   if(inpNome)inpNome.addEventListener('input',function(){syncResp(true);});
-  syncResp(true);syncFaixa();syncNivel(true);syncMatricula();syncAluno();syncAcao();syncParc();marcaDatasVazias(form);
+  syncResp(true);syncFaixa();syncNivel(true);syncTurmaCurso();syncMatricula();syncAluno();syncAcao();syncParc();marcaDatasVazias(form);
   pcInit();
   $('del').style.display=s?'':'none';
   /* A02: fechar o modal do arrasto sem agendar deixava o lead sem caminho de volta.
@@ -4561,19 +4561,56 @@ function nivelObrigatorio(){
 function syncNivel(preserva){
   const sel=document.querySelector('#form [data-k=nivel]');
   if(!sel)return;
+  /* 18/12/2026: a ficha mostra sempre ingles e espanhol (optgroup), com o idioma do curso primeiro.
+     Turbo existe nos dois e aparece uma vez so, no primeiro grupo. Trocar o curso nao apaga o nivel. */
   const selC=document.querySelector('#form [data-k=curso]');
-  const lista=niveisDoCurso(selC?selC.value:'');
-  const atual=sel.value;
-  const manter=preserva?atual:(lista.indexOf(atual)>=0?atual:'');
+  const esp=!!selC&&selC.value==='Espanhol';
+  const grupos=esp?[['Espanhol',NIV_ESP],['Inglês',NIV_ING]]:[['Inglês',NIV_ING],['Espanhol',NIV_ESP]];
+  const manter=sel.value;
   let h='<option value="">—</option>';
-  if(manter&&lista.indexOf(manter)<0)h+='<option value="'+esc(manter)+'" selected>'+esc(manter)+' (fora do curso)</option>';
-  lista.forEach(function(n){h+='<option value="'+esc(n)+'"'+(n===manter?' selected':'')+'>'+esc(n)+'</option>';});
+  if(manter&&NIVEIS.indexOf(manter)<0)h+='<option value="'+esc(manter)+'" selected>'+esc(manter)+' (fora da lista)</option>';
+  const vistos={};
+  grupos.forEach(function(g){
+    h+='<optgroup label="'+esc(g[0])+'">';
+    g[1].forEach(function(n){
+      if(vistos[n])return;vistos[n]=1;
+      h+='<option value="'+esc(n)+'"'+(n===manter?' selected':'')+'>'+esc(n)+'</option>';
+    });
+    h+='</optgroup>';
+  });
   sel.innerHTML=h;
   const req=nivelObrigatorio();
   const w=$('fNivel');
   const lab=w?w.querySelector('label'):null;
   if(lab)lab.innerHTML='Nível'+(req?' <b class="req">*</b>':'');
   sel.classList.toggle('need',req&&!sel.value);
+}
+
+/* 18/12/2026: espanhol nao tem turma presencial no mapa, entao a Turma vira texto livre.
+   Nos outros cursos volta o select do mapa (fillTurmas). O valor do campo e mantido na troca. */
+function syncTurmaCurso(){
+  const w=$('fTurma');
+  if(!w)return;
+  const el=w.querySelector('[data-k=turma]');
+  if(!el)return;
+  const lab=w.querySelector('label');
+  if(lab&&!w.dataset.lab)w.dataset.lab=lab.innerHTML;
+  const selC=document.querySelector('#form [data-k=curso]');
+  const esp=!!selC&&selC.value==='Espanhol';
+  const val=el.value;
+  if(esp&&el.tagName==='SELECT'){
+    const i=document.createElement('input');
+    i.setAttribute('data-k','turma');i.value=val;
+    el.replaceWith(i);
+    if(lab)lab.textContent='Turma (espanhol: digitar a consultada)';
+  }else if(!esp&&el.tagName==='INPUT'){
+    const sl=document.createElement('select');
+    sl.setAttribute('data-k','turma');sl.className='selturma';
+    sl.innerHTML='<option value="'+esc(val)+'" selected>'+esc(val||'— sem turma —')+'</option>';
+    el.replaceWith(sl);
+    if(lab&&w.dataset.lab)lab.innerHTML=w.dataset.lab;
+    fillTurmas(sl,val);
+  }
 }
 
 /* Turma e inicio das aulas so aparecem quando a matricula entra em jogo.

@@ -299,7 +299,11 @@ WhatsApp, ligação, e-mail, visita, reunião e aula experimental.
 
 A partir das etapas `experimental`, `negociacao` e `fechado`
 (`ETAPAS_NIVEL`, 2769), nome do aluno e nível viram obrigatórios: é quando o
-nível deixa de ser chute. A lista de níveis depende do curso (`syncNivel`, 2774).
+nível deixa de ser chute. **Desde 18/12/2026 o filtro de nível por curso deixou de valer na ficha do lead:**
+`syncNivel` mostra sempre inglês e espanhol em `<optgroup>`, com o idioma do curso primeiro (Turbo uma vez só,
+no primeiro grupo), e trocar o curso não apaga o nível. `niveisDoCurso` ficou sem uso na ficha. Com curso
+Espanhol, a Turma vira texto livre (`syncTurmaCurso`; espanhol não tem turma presencial no mapa); nos outros
+cursos volta o select do mapa (`fillTurmas`), mantendo o valor digitado.
 
 O comportamento de esconder o nível e mostrar só a pontuação é do **app do
 Teste de Nível**, repo `cnataquara-testedenivel`, não deste aqui.
