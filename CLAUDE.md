@@ -546,16 +546,16 @@ a conta recebe grupos). SQL: `20261217160137_wa_contas_cria_lead`, `202612181420
 - **Fora do funil** (`waForaFunil(c)` = conta da conversa com `cria_lead === false`): sem "Criar lead" e sem
   sugestão de etapa; botão "Transferir para o comercial" (`waTransfComercial`, modal nome + observação) →
   `crm_wa_transferir_comercial(p_conversa,p_nome,p_nota)`, que cria ou usa o lead e manda a conversa pelo número
-  principal para o consultor. **Depende de `crm_wa_painel` devolver `cria_lead` e `grupos` nas contas**: em
-  19/12/2026 não devolve (`sql/PENDENTE_wa_painel_cria_lead_grupos.sql`); sem isso o front age como antes.
+  principal para o consultor. `crm_wa_painel` devolve `cria_lead` e `grupos` em cada conta desde 19/12/2026
+  (`sql/20261219143040_wa_painel_cria_lead_grupos.sql`, que também pôs `wa_grupos` em `crm_modulos`).
 - **Aba Grupos** na tela de Conversas (`GR`, prefixo `gr*`), módulo `wa_grupos` (secretaria editar; demais
   papéis nenhum; exceção individual em `crm_usuario_unidades.permissoes`). Aparece com nível ≥ ver e
   (algum grupo listado ou conta com `grupos`). `crm_wa_grupos_listar`, `crm_wa_grupo_mensagens(p_grupo,p_antes,
   p_limite)` (abrir zera não lidas; "Carregar anteriores" por `wa_timestamp`), envio pela Edge Function
   `wa-grupo-enviar` (texto ou `acao:'midia'` até 16 MB, `assinar:false` = "Enviar sem meu nome"). Sem realtime:
   polling de 10 s só com a aba visível. Mídia recebida só mostra tipo, legenda e nome (v1). Grupo nunca mostra
-  lead, etapa, Dani, rodízio ou transferência. `wa_grupos` ainda não está em `crm_modulos`: o front completa
-  pela lista `MODULOS_FRONT` (sai quando a linha entrar no banco).
+  lead, etapa, Dani, rodízio ou transferência. `MODULOS_FRONT` ficou como rede de segurança (só acrescenta
+  módulo que não veio de `crm_modulos`); pode sair.
 - Delegado (Raphaela → Natanny) já vê as conversas da titular por `crm_wa_atende_por`; nada novo no front.
 Patch: `qa/patch-wa-grupos.py`. Teste: `qa/wa-grupos.test.mjs` (13 casos).
 

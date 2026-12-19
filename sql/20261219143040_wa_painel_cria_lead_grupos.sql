@@ -1,15 +1,3 @@
--- PENDENTE (não aplicado). Aplicar pelo Project CNA Sistemas ou com aval do Pedro.
--- 19/12/2026. Front do WhatsApp da secretaria e grupos (index.html 2026.12.19) já lê estes campos.
---
--- 1) crm_wa_painel passa a devolver cria_lead e grupos de cada conta.
---    Sem isso o front não sabe que a conta da secretaria está fora do funil:
---    o botão "Transferir para o comercial" não aparece e "Criar lead" continua visível.
---    (crm_wa_contas tem RLS sem policy; o front não lê a tabela direto.)
--- 2) Módulo wa_grupos em crm_modulos, para aparecer no editor de permissões da Equipe
---    sem depender do fallback MODULOS_FRONT do front.
---
--- Única mudança na função em relação à produção de 19/12/2026: os dois campos no jsonb de 'contas'.
-
 CREATE OR REPLACE FUNCTION public.crm_wa_painel(p_token uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
